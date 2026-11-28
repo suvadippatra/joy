@@ -58,12 +58,7 @@ export default function QuestionBankAttemptView() {
   const [includeResponsesInPrint, setIncludeResponsesInPrint] = useState(true);
 
   const handleBack = useCallback(() => {
-    const idx = (window.history.state as { idx?: number } | null)?.idx;
-    if (typeof idx === 'number' && idx > 0) {
-      navigate(-1);
-    } else {
-      navigate(`/bank/${portalId}?tab=history`);
-    }
+    navigate(`/bank/${portalId}/history`);
   }, [navigate, portalId]);
 
   const graded = useMemo(() => {
@@ -114,13 +109,20 @@ export default function QuestionBankAttemptView() {
       filterSummary: attempt.filterSummary,
     };
     saveActiveExamSession(session);
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        void document.documentElement.requestFullscreen().catch(() => {});
+      }
+    } catch {
+      // ignore
+    }
     navigate(`/bank/${portalId}/exam/${sessionId}`);
   };
 
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col">
-        <Header title="Exam Analysis" showBack onBack={() => navigate(`/bank/${portalId}?tab=history`)} />
+        <Header title="Exam Analysis" showBack onBack={() => navigate(`/bank/${portalId}/history`)} />
         <main className="flex-1 flex items-center justify-center">
           <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
         </main>
@@ -131,7 +133,7 @@ export default function QuestionBankAttemptView() {
   if (!attempt || !bank || !graded) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col">
-        <Header title="Exam Analysis" showBack onBack={() => navigate(`/bank/${portalId}?tab=history`)} />
+        <Header title="Exam Analysis" showBack onBack={() => navigate(`/bank/${portalId}/history`)} />
         <main className="flex-1 flex items-center justify-center p-6">
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 max-w-md text-center space-y-3">
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
@@ -139,7 +141,7 @@ export default function QuestionBankAttemptView() {
             </h2>
             <button
               type="button"
-              onClick={() => navigate(`/bank/${portalId}?tab=history`)}
+              onClick={() => navigate(`/bank/${portalId}/history`)}
               className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold"
             >
               Back to Exam History
@@ -216,7 +218,7 @@ export default function QuestionBankAttemptView() {
 
               <button
                 type="button"
-                onClick={() => navigate(`/bank/${portalId}?tab=history`)}
+                onClick={() => navigate(`/bank/${portalId}/history`)}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold"
               >
                 <History className="w-4 h-4" />
@@ -558,7 +560,13 @@ export default function QuestionBankAttemptView() {
                             {q.type === 'MCQ' && q.options.length > 0 && (
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 {q.options.map((opt) => {
-                                  const isKey = opt.label.toLowerCase() === q.answerKey.toLowerCase();
+                                  const accepted =
+                                    q.acceptedKeys && q.acceptedKeys.length > 0
+                                      ? q.acceptedKeys
+                                      : [q.answerKey];
+                                  const isKey = accepted.some(
+                                    (k) => k.toLowerCase() === opt.label.toLowerCase()
+                                  );
                                   const isUser =
                                     item.userAnswer?.toLowerCase() === opt.label.toLowerCase();
                                   let cls =
@@ -576,8 +584,16 @@ export default function QuestionBankAttemptView() {
                                       className={`rounded-xl border px-3 py-2 text-sm flex items-start gap-2 ${cls}`}
                                     >
                                       <span className="font-bold uppercase shrink-0">({opt.label})</span>
-                                      <div className="min-w-0 flex-1">
-                                        <MathText text={opt.text} inline />
+                                      <div className="min-w-0 flex-1 space-y-1.5">
+                                        {opt.text && <MathText text={opt.text} inline />}
+                                        {opt.imageUrl && (
+                                          <img
+                                            src={opt.imageUrl}
+                                            alt={`Option ${opt.label}`}
+                                            className="max-w-full max-h-40 rounded-lg border border-slate-200 dark:border-slate-700 bg-white p-1 object-contain"
+                                            loading="lazy"
+                                          />
+                                        )}
                                       </div>
                                       {isKey && (
                                         <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />

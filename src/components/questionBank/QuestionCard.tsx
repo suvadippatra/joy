@@ -74,8 +74,13 @@ export function QuestionCard({
           {question.type === 'MCQ' && question.options.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {question.options.map((opt) => {
+                const accepted =
+                  question.acceptedKeys && question.acceptedKeys.length > 0
+                    ? question.acceptedKeys
+                    : [question.answerKey];
                 const isCorrectOpt =
-                  expanded && opt.label.toLowerCase() === question.answerKey.toLowerCase();
+                  expanded &&
+                  accepted.some((k) => k.toLowerCase() === opt.label.toLowerCase());
                 return (
                   <div
                     key={opt.label}
@@ -94,8 +99,16 @@ export function QuestionCard({
                     >
                       ({opt.label})
                     </span>
-                    <div className="min-w-0 flex-1 leading-relaxed">
-                      <MathText text={opt.text} inline />
+                    <div className="min-w-0 flex-1 space-y-1.5 leading-relaxed">
+                      {opt.text && <MathText text={opt.text} inline />}
+                      {opt.imageUrl && (
+                        <img
+                          src={opt.imageUrl}
+                          alt={`Option ${opt.label}`}
+                          className="max-w-full max-h-40 rounded-lg border border-slate-200 dark:border-slate-700 bg-white p-1 object-contain"
+                          loading="lazy"
+                        />
+                      )}
                     </div>
                     {isCorrectOpt && (
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />

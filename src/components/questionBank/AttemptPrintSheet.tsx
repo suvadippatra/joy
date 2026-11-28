@@ -82,11 +82,20 @@ export function AttemptPrintSheet({
                   </div>
 
                   {q.type === 'MCQ' && q.options.length > 0 && (
-                    <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[12px]">
+                    <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12px]">
                       {q.options.map((opt) => (
                         <div key={opt.label} className="flex items-start gap-1.5">
                           <span className="font-semibold">({opt.label})</span>
-                          <MathText text={opt.text} inline />
+                          <div className="min-w-0 flex-1 space-y-1">
+                            {opt.text && <MathText text={opt.text} inline />}
+                            {opt.imageUrl && (
+                              <img
+                                src={opt.imageUrl}
+                                alt={`Option ${opt.label}`}
+                                className="max-w-full max-h-28 object-contain"
+                              />
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>

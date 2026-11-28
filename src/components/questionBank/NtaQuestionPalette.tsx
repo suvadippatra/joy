@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { X, Send } from 'lucide-react';
 import { NtaQuestionStatus, QuestionResponseEntry } from '../../types/questionBank';
 
 interface NtaQuestionPaletteProps {
@@ -6,8 +6,12 @@ interface NtaQuestionPaletteProps {
   responses: Record<string, QuestionResponseEntry>;
   currentIndex: number;
   onSelect: (index: number) => void;
+  isOpenDesktop?: boolean;
+  onCloseDesktop?: () => void;
   isOpenMobile?: boolean;
   onCloseMobile?: () => void;
+  onRequestSubmit?: () => void;
+  submitting?: boolean;
 }
 
 export function getStatusButtonClass(status: NtaQuestionStatus, isCurrent: boolean): string {
@@ -35,8 +39,12 @@ export function NtaQuestionPalette({
   responses,
   currentIndex,
   onSelect,
+  isOpenDesktop = true,
+  onCloseDesktop,
   isOpenMobile = false,
   onCloseMobile,
+  onRequestSubmit,
+  submitting = false,
 }: NtaQuestionPaletteProps) {
   const counts: Record<NtaQuestionStatus, number> = {
     not_visited: 0,
@@ -51,20 +59,19 @@ export function NtaQuestionPalette({
     counts[st]++;
   }
 
-  const content = (
+  const renderContent = (mode: 'desktop' | 'mobile') => (
     <div className="flex flex-col h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800">
       <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">Question Palette</h2>
-        {onCloseMobile && (
-          <button
-            type="button"
-            onClick={onCloseMobile}
-            className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-            aria-label="Close palette"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={mode === 'desktop' ? onCloseDesktop : onCloseMobile}
+          className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          aria-label="Hide palette"
+          title="Hide Palette"
+        >
+          <X className="w-4 h-4" />
+        </button>
       </div>
 
       {/* Dual-Coded NTA Status Legend */}
@@ -114,7 +121,7 @@ export function NtaQuestionPalette({
                 type="button"
                 onClick={() => {
                   onSelect(idx);
-                  onCloseMobile?.();
+                  if (mode === 'mobile') onCloseMobile?.();
                 }}
                 className={`h-10 border text-xs font-bold tabular-nums flex items-center justify-center transition-transform active:scale-95 ${getStatusButtonClass(
                   st,
@@ -131,20 +138,48 @@ export function NtaQuestionPalette({
           })}
         </div>
       </div>
+
+      {/* Submit Test Button at Bottom of Palette */}
+      {onRequestSubmit && (
+        <div className="p-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60">
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => {
+              if (mode === 'mobile') onCloseMobile?.();
+              onRequestSubmit();
+            }}
+            className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+          >
+            <Send className="w-4 h-4" />
+            <span>Submit Test</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 
   return (
     <>
-      {/* Desktop Sticky Sidebar */}
-      <aside className="hidden lg:block w-80 shrink-0 h-[calc(100vh-4rem)] sticky top-16">
-        {content}
-      </aside>
+      {/* Desktop Sticky Sidebar (Collapsible) */}
+      {isOpenDesktop && (
+        <aside className="hidden lg:block w-76 xl:w-80 shrink-0 h-[calc(100vh-3.25rem)] sticky top-[3.25rem]">
+          {renderContent('desktop')}
+        </aside>
+      )}
 
       {/* Mobile Slide-Over Drawer */}
       {isOpenMobile && (
-        <div className="fixed inset-0 z-50 lg:hidden flex justify-end bg-slate-950/50 backdrop-blur-xs">
-          <div className="w-80 max-w-[85vw] h-full shadow-2xl">{content}</div>
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex justify-end bg-slate-950/50 backdrop-blur-xs"
+          onClick={onCloseMobile}
+        >
+          <div
+            className="w-80 max-w-[85vw] h-full shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {renderContent('mobile')}
+          </div>
         </div>
       )}
     </>

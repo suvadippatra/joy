@@ -1,16 +1,26 @@
 export type QuestionType = 'MCQ' | 'NAT';
 
 export interface QuestionOption {
-  label: string; // e.g., 'a', 'b', 'c', 'd'
+  label: string; // e.g., 'a', 'b', 'c', 'd' or '1', '2', '3', '4'
   text: string;
+  imageUrl?: string; // Decoupled Base64 data URI or local image path for graphical options
+}
+
+export interface PhysicsConstant {
+  id: string;
+  name: string;
+  symbol: string;
+  value: string;
+  unit: string;
+  enabled?: boolean;
 }
 
 export interface DecodedUniqueId {
   raw: string;
-  examCode: string;      // e.g., 'DEMO'
+  examCode: string;      // e.g., 'DEMO', 'CSIR', 'TIFR'
   yearMonth: string;     // e.g., '202600'
-  fieldCode: string;     // e.g., 'CM', 'MP', 'GA'
-  subFieldCode: string;  // e.g., 'BMC', 'CMP', 'STR'
+  fieldCode: string;     // e.g., 'CM', 'MP', 'GA', 'PH'
+  subFieldCode: string;  // e.g., 'BMC', 'CMP', 'STR', 'FLA'
   typeCode: QuestionType;
   marksTenths: number;   // e.g., 35 => 3.5
   sequence: string;      // e.g., '00001'
@@ -32,15 +42,17 @@ export interface QuestionRecord {
   type: QuestionType;
   marksAllotted: number;
   marksAllottedLabel: string;
-  answerKey: string;         // Normalized: 'a' | 'b' | 'c' | 'd' for MCQ, or numeric string for NAT
-  answerKeyRaw: string;      // Original string from sheet e.g. '(b)' or '9'
+  answerKey: string;         // Primary normalized key: 'a'|'b'|'c'|'d' or '1'|'2'|'3'|'4' or numeric string
+  acceptedKeys?: string[];   // All accepted keys when multiple official answers exist (e.g. ['1', '4'])
+  isDropped?: boolean;       // True if officially marked None/dropped due to exam printing error
+  answerKeyRaw: string;      // Original string from sheet e.g. '(b)', '1 or 4', '052'
   natInputSpec?: string;
   tags: string[];            // Without leading '#', e.g. ['Basic Mechanics', 'Drag & Damping Forces']
   questionText: string;
   options: QuestionOption[];
   diagramDescription?: string;
   diagramSvg?: string;       // Sanitized raw SVG markup
-  diagramImageUrl?: string;  // Optional raster/local image path for future sheets
+  diagramImageUrl?: string;  // Base64 data URI or local image path from separate media registry
   solutionText: string;
 }
 
@@ -148,6 +160,7 @@ export interface ActiveExamSession {
   markingScheme: MarkingScheme;
   questionIds: string[];
   filterSummary: string;
+  constants?: PhysicsConstant[];
 }
 
 export interface QuestionResponseEntry {

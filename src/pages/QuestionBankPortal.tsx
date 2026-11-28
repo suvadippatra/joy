@@ -1,104 +1,104 @@
-import { useState, useCallback } from 'react';
-import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
-import { BookOpen, SlidersHorizontal, History } from 'lucide-react';
+import { useCallback, useEffect } from 'react';
+import { useParams, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
+import { SlidersHorizontal, History } from 'lucide-react';
 import Header from '../components/Header';
 import { useQuestionBank } from '../hooks/useQuestionBank';
 import { useQuestionBankHistory } from '../hooks/useQuestionBankHistory';
 import { DuplicateIdAlert } from '../components/questionBank/DuplicateIdAlert';
 import {
   BankExplorerTab,
+  ExplorerRouteUpdate,
   ExplorerTestPreset,
 } from '../components/questionBank/BankExplorerTab';
-import { CustomTestBuilderTab } from '../components/questionBank/CustomTestBuilderTab';
-import { BankHistoryTab } from '../components/questionBank/BankHistoryTab';
 
-type PortalTab = 'explore' | 'builder' | 'history';
+interface QuestionBankPortalProps {
+  viewAll?: boolean;
+}
 
-export default function QuestionBankPortal() {
-  const { portalId = 'advanced-physics' } = useParams<{ portalId: string }>();
-  const [searchParams, setSearchParams] = useSearchParams();
+export default function QuestionBankPortal({ viewAll = false }: QuestionBankPortalProps) {
+  const {
+    portalId = 'advanced-physics',
+    fieldName: fieldParam,
+    subCode: subCodeParam,
+  } = useParams<{
+    portalId: string;
+    fieldName?: string;
+    subCode?: string;
+  }>();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const bank = useQuestionBank(portalId);
-  const { attempts, deleteAttempt } = useQuestionBankHistory(portalId);
+  const { attempts } = useQuestionBankHistory(portalId);
 
-  const tabParam = searchParams.get('tab');
-  const activeTab: PortalTab =
-    tabParam === 'builder' || tabParam === 'history' ? tabParam : 'explore';
+  // Redirect legacy ?tab=builder or ?tab=history deep links to the new independent routes
+  useEffect(() => {
+    const legacyTab = searchParams.get('tab');
+    if (legacyTab === 'builder') {
+      navigate(`/bank/${portalId}/custom-test`, { replace: true });
+    } else if (legacyTab === 'history') {
+      navigate(`/bank/${portalId}/history`, { replace: true });
+    }
+  }, [searchParams, navigate, portalId]);
 
-  const selectedFieldName = searchParams.get('field') || null;
-  const selectedSubFieldCode = searchParams.get('sub') || null;
+  const selectedFieldName = fieldParam ? decodeURIComponent(fieldParam) : null;
+  const selectedSubFieldCode = subCodeParam ? decodeURIComponent(subCodeParam) : null;
   const selectedTag = searchParams.get('tag') || null;
-  const viewAllInScope = searchParams.get('all') === '1';
   const queryParam = searchParams.get('q') || '';
+  const viewAllInScope = viewAll || searchParams.get('all') === '1';
 
-  const [builderPreset, setBuilderPreset] = useState<ExplorerTestPreset | null>(null);
-
-  const isAtPortalRoot =
-    activeTab === 'explore' &&
-    !selectedFieldName &&
-    !selectedSubFieldCode &&
-    !selectedTag &&
-    !viewAllInScope &&
-    !queryParam;
-
-  // Step back through browser history naturally on subpages; return Home at portal root
+  // Deterministic hierarchical back button (always steps cleanly to exact parent page)
   const handleHeaderBack = useCallback(() => {
-    if (isAtPortalRoot) {
-      navigate('/');
+    if (selectedSubFieldCode && selectedFieldName) {
+      navigate(`/bank/${portalId}/field/${encodeURIComponent(selectedFieldName)}`);
       return;
     }
-    if (window.history.length > 1) {
-      navigate(-1);
-    } else if (selectedSubFieldCode && selectedFieldName) {
-      setSearchParams({ field: selectedFieldName }, { replace: true });
-    } else {
-      setSearchParams({}, { replace: true });
+    if (viewAllInScope && selectedFieldName) {
+      navigate(`/bank/${portalId}/field/${encodeURIComponent(selectedFieldName)}`);
+      return;
     }
-  }, [isAtPortalRoot, navigate, selectedFieldName, selectedSubFieldCode, setSearchParams]);
+    if (selectedFieldName || viewAllInScope) {
+      navigate(`/bank/${portalId}`);
+      return;
+    }
+    navigate('/');
+  }, [navigate, portalId, selectedFieldName, selectedSubFieldCode, viewAllInScope]);
 
-  // Push real history entries on tab switches so swipe/browser back returns cleanly
-  const handleTabChange = useCallback(
-    (nextTab: PortalTab) => {
-      if (nextTab === activeTab) return;
-      if (nextTab === 'explore') {
-        setSearchParams({});
-      } else {
-        setSearchParams({ tab: nextTab });
-      }
-    },
-    [activeTab, setSearchParams]
-  );
-
-  // Push real history entries for Field -> Sub-Field -> Tag -> View All drill-down
+  // Navigate using real distinct URL paths so browser/mobile swipe-back works reliably
   const handleUpdateExplorerRoute = useCallback(
-    (
-      next: {
-        field?: string | null;
-        sub?: string | null;
-        tag?: string | null;
-        all?: boolean;
-        q?: string;
-      },
-      options?: { replace?: boolean }
-    ) => {
-      const params: Record<string, string> = {};
-      if (next.field) params.field = next.field;
-      if (next.sub) params.sub = next.sub;
-      if (next.tag) params.tag = next.tag;
-      if (next.all) params.all = '1';
-      if (next.q && next.q.trim()) params.q = next.q.trim();
-      setSearchParams(params, { replace: Boolean(options?.replace) });
+    (next: ExplorerRouteUpdate, options?: { replace?: boolean }) => {
+      let path = `/bank/${portalId}`;
+      if (next.field && next.sub) {
+        path = `/bank/${portalId}/field/${encodeURIComponent(next.field)}/${encodeURIComponent(
+          next.sub
+        )}`;
+      } else if (next.field && next.all) {
+        path = `/bank/${portalId}/field/${encodeURIComponent(next.field)}/all`;
+      } else if (next.field) {
+        path = `/bank/${portalId}/field/${encodeURIComponent(next.field)}`;
+      } else if (next.all) {
+        path = `/bank/${portalId}/all`;
+      }
+
+      const qs = new URLSearchParams();
+      if (next.tag) qs.set('tag', next.tag);
+      if (next.q && next.q.trim()) qs.set('q', next.q.trim());
+      const queryStr = qs.toString();
+      navigate(queryStr ? `${path}?${queryStr}` : path, {
+        replace: Boolean(options?.replace),
+      });
     },
-    [setSearchParams]
+    [navigate, portalId]
   );
 
   const handleCreateTestFromSelection = useCallback(
     (preset: ExplorerTestPreset) => {
-      setBuilderPreset(preset);
-      setSearchParams({ tab: 'builder' });
+      navigate(`/bank/${portalId}/custom-test`, {
+        state: { preset, from: location.pathname + location.search },
+      });
     },
-    [setSearchParams]
+    [navigate, portalId, location.pathname, location.search]
   );
 
   if (!bank) {
@@ -123,58 +123,18 @@ export default function QuestionBankPortal() {
     );
   }
 
+  const headerTitle = selectedSubFieldCode
+    ? bank.portal.subFieldLabels[selectedSubFieldCode] || selectedSubFieldCode
+    : selectedFieldName || bank.portal.name;
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col">
-      <Header title={bank.portal.name} showBack onBack={handleHeaderBack} />
+      <Header title={headerTitle} showBack onBack={handleHeaderBack} />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 py-4 space-y-4">
-        {/* Minimalist Single-Strip Bar: Tabs on Left, Compact Stats on Right */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-3 py-2">
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-            <button
-              type="button"
-              onClick={() => handleTabChange('explore')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors ${
-                activeTab === 'explore'
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>Explore</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleTabChange('builder')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors ${
-                activeTab === 'builder'
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Custom Test</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleTabChange('history')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors ${
-                activeTab === 'history'
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              <History className="w-3.5 h-3.5" />
-              <span>
-                History{attempts.length > 0 ? ` (${attempts.length})` : ''}
-              </span>
-            </button>
-          </div>
-
-          {/* Compact Unboxed Database Stats */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 px-1 tabular-nums">
+        {/* Independent Action Buttons + Compact Bank Stats (No Tab Bar) */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 tabular-nums">
             <span>
               <strong className="text-slate-900 dark:text-slate-100">
                 {bank.stats.totalQuestions}
@@ -200,37 +160,52 @@ export default function QuestionBankPortal() {
               {bank.stats.mcqCount} MCQ / {bank.stats.natCount} NAT
             </span>
           </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                navigate(`/bank/${bank.portal.id}/custom-test`, {
+                  state: { from: location.pathname + location.search },
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors shadow-xs"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Custom Test</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                navigate(`/bank/${bank.portal.id}/history`, {
+                  state: { from: location.pathname + location.search },
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-blue-400 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
+            >
+              <History className="w-3.5 h-3.5" />
+              <span>
+                History{attempts.length > 0 ? ` (${attempts.length})` : ''}
+              </span>
+            </button>
+          </div>
         </div>
 
         {/* Automatic Duplicate Unique ID Alert */}
         <DuplicateIdAlert duplicates={bank.duplicates} />
 
-        {/* Active Tab Content */}
-        {activeTab === 'explore' && (
-          <BankExplorerTab
-            bank={bank}
-            selectedFieldName={selectedFieldName}
-            selectedSubFieldCode={selectedSubFieldCode}
-            selectedTag={selectedTag}
-            viewAllInScope={viewAllInScope}
-            urlQuery={queryParam}
-            onNavigateExplorer={handleUpdateExplorerRoute}
-            onCreateTestFromSelection={handleCreateTestFromSelection}
-          />
-        )}
-
-        {activeTab === 'builder' && (
-          <CustomTestBuilderTab bank={bank} initialPreset={builderPreset} />
-        )}
-
-        {activeTab === 'history' && (
-          <BankHistoryTab
-            portalId={bank.portal.id}
-            attempts={attempts}
-            onDeleteAttempt={deleteAttempt}
-            onGoToBuilder={() => handleTabChange('builder')}
-          />
-        )}
+        {/* Question Bank Explorer */}
+        <BankExplorerTab
+          bank={bank}
+          selectedFieldName={selectedFieldName}
+          selectedSubFieldCode={selectedSubFieldCode}
+          selectedTag={selectedTag}
+          viewAllInScope={viewAllInScope}
+          urlQuery={queryParam}
+          onNavigateExplorer={handleUpdateExplorerRoute}
+          onCreateTestFromSelection={handleCreateTestFromSelection}
+        />
       </main>
     </div>
   );

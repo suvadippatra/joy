@@ -11,6 +11,13 @@ import {
   SubFieldNode,
 } from '../types/questionBank';
 import { sanitizeSvgMarkup } from './svgSanitizer';
+import {
+  resolveOptionImage,
+  resolveQuestionDiagramImage,
+} from '../data/questionBank/media';
+
+const LETTER_TO_NUM: Record<string, string> = { a: '1', b: '2', c: '3', d: '4' };
+const NUM_TO_LETTER: Record<string, string> = { '1': 'a', '2': 'b', '3': 'c', '4': 'd' };
 
 /**
  * Decodes the scalable Unique ID format:
@@ -50,6 +57,21 @@ export function decodeUniqueId(rawId: string): DecodedUniqueId {
 }
 
 /**
+ * Normalizes synonymous field names across sheets so related sub-fields group cleanly.
+ */
+function normalizeFieldName(rawField: string, fallbackCode: string): string {
+  const cleaned = rawField.trim();
+  if (!cleaned) return fallbackCode;
+  if (
+    /^general aptitude\s*\(geometry\)$/i.test(cleaned) ||
+    /^mathematical\s*&\s*spatial reasoning\s*\(geometry\)$/i.test(cleaned)
+  ) {
+    return 'General Aptitude';
+  }
+  return cleaned;
+}
+
+/**
  * Splits `#Tag One, #Tag Two, #Limits, Continuity and Differentiation, #Tag Three`
  * safely on commas that precede a `#` so tags containing internal commas stay intact.
  */
@@ -61,7 +83,6 @@ export function parseHashtagList(rawTagsLine: string): string[] {
     .map((s) => s.replace(/^#+/, '').trim())
     .filter(Boolean);
 
-  // Deduplicate case-insensitively while preserving order
   const seen = new Set<string>();
   const unique: string[] = [];
   for (const tag of segments) {
@@ -75,15 +96,114 @@ export function parseHashtagList(rawTagsLine: string): string[] {
 }
 
 /**
- * Normalizes answer keys like "(b)" -> "b" for MCQ, or trims numeric strings for NAT.
+ * Aligns an MCQ key token ('a'..'d' or '1'..'4') to match the label style used by options.
+ */
+function alignMcqToken(token: string, useNumericLabels: boolean): string {
+  const low = token.trim().toLowerCase();
+  if (useNumericLabels) {
+    return LETTER_TO_NUM[low] || low;
+  }
+  return NUM_TO_LETTER[low] || low;
+}
+
+export interface NormalizedAnswerResult {
+  answerKey: string;
+  acceptedKeys?: string[];
+  isDropped?: boolean;
+}
+
+/**
+ * Parses rich official Answer Key annotations from TIFR / CSIR NET / Demo sheets.
+ */
+export function normalizeAnswerKeyDetailed(
+  rawKey: string,
+  type: QuestionType,
+  options: QuestionOption[] = [],
+  solutionText = ''
+): NormalizedAnswerResult {
+  const trimmed = rawKey.trim();
+  if (!trimmed) {
+    return { answerKey: '' };
+  }
+
+  if (type === 'NAT') {
+    const rangeMatch = trimmed.match(/(-?\d+(?:\.\d+)?)\s*(?:to|[-–])\s*(-?\d+(?:\.\d+)?)/i);
+    if (rangeMatch) {
+      return { answerKey: `${rangeMatch[1]} to ${rangeMatch[2]}` };
+    }
+    const numMatch = trimmed.match(/(-?\d+(?:\.\d+)?)/);
+    return { answerKey: numMatch ? numMatch[1] : trimmed };
+  }
+
+  const useNumericLabels =
+    options.length > 0
+      ? /^[1-4]$/.test(options[0].label)
+      : /^[1-4]\b/.test(trimmed);
+
+  // Officially dropped / None keys
+  if (/^(?:none|dropped|bonus)\b/i.test(trimmed) || /^entry\s+none\b/i.test(trimmed)) {
+    return { answerKey: 'none', acceptedKeys: [], isDropped: true };
+  }
+
+  // Multiple accepted official keys: "1 or 4 (Both accepted by CSIR NET)", "(a) or (b)", "1, 4"
+  const multiMatch = trimmed.match(
+    /^(?:\()?([a-dA-D1-4])(?:\))?\s*(?:or|\/|and)\s*(?:\()?([a-dA-D1-4])(?:\))?\b/i
+  );
+  if (multiMatch) {
+    const k1 = alignMcqToken(multiMatch[1], useNumericLabels);
+    const k2 = alignMcqToken(multiMatch[2], useNumericLabels);
+    const accepted = Array.from(new Set([k1, k2]));
+    return { answerKey: accepted[0], acceptedKeys: accepted };
+  }
+
+  // Standard patterns:
+  // 1) "lists A ((a))", "A ((a))", "d ((d))"
+  const doubleParen = trimmed.match(/\(\(([a-dA-D1-4])\)\)/);
+  if (doubleParen) {
+    const k = alignMcqToken(doubleParen[1], useNumericLabels);
+    return { answerKey: k, acceptedKeys: [k] };
+  }
+
+  // 2) Leading "(a)", "a", "A ($-1$)", "2 *(Source PDF...)*", "1 ($\omega...$)"
+  const leading = trimmed.match(/^(?:lists\s+|option\s+)?\(?([a-dA-D1-4])\)?(?:\s|$|[.,;:*\(])/i);
+  if (leading) {
+    const k = alignMcqToken(leading[1], useNumericLabels);
+    return { answerKey: k, acceptedKeys: [k] };
+  }
+
+  // 3) Fallback: look for explicit "(a)".."(d)" anywhere in string
+  const anyParen = trimmed.match(/\(([a-dA-D])\)/);
+  if (anyParen) {
+    const k = alignMcqToken(anyParen[1], useNumericLabels);
+    return { answerKey: k, acceptedKeys: [k] };
+  }
+
+  // 4) Fallback: look for standalone digit 1-4
+  const anyDigit = trimmed.match(/\b([1-4])\b/);
+  if (anyDigit) {
+    const k = alignMcqToken(anyDigit[1], useNumericLabels);
+    return { answerKey: k, acceptedKeys: [k] };
+  }
+
+  // 5) Fallback: extract verified option from "Option analysis: (a) ... : Correct" in solution
+  if (solutionText) {
+    const solMatch = solutionText.match(
+      /Option\s+analysis:\s*\(?([a-dA-D1-4])\)?[^.;\n]{0,80}?:\s*Correct\b/i
+    );
+    if (solMatch) {
+      const k = alignMcqToken(solMatch[1], useNumericLabels);
+      return { answerKey: k, acceptedKeys: [k] };
+    }
+  }
+
+  return { answerKey: trimmed.toLowerCase() };
+}
+
+/**
+ * Legacy helper retained for backward compatibility.
  */
 export function normalizeAnswerKey(rawKey: string, type: QuestionType): string {
-  const trimmed = rawKey.trim();
-  if (type === 'MCQ') {
-    const match = trimmed.match(/\(?([a-dA-D])\)?/);
-    return match ? match[1].toLowerCase() : trimmed.toLowerCase();
-  }
-  return trimmed;
+  return normalizeAnswerKeyDetailed(rawKey, type).answerKey;
 }
 
 function parseMarksNumber(marksRaw: string, fallbackTenths: number): number {
@@ -95,7 +215,51 @@ function parseMarksNumber(marksRaw: string, fallbackTenths: number): number {
   return fallbackTenths / 10;
 }
 
-function parseQuestionAndOptions(block: string): { questionText: string; options: QuestionOption[] } {
+/**
+ * Extracts explicit inline option image annotations such as:
+ *   Option Image (a): data:image/png;base64,...
+ *   Option Image 1: media:MY_KEY
+ */
+function extractOptionImageLines(body: string): Record<string, string> {
+  const map: Record<string, string> = {};
+  const rx = /^Option\s+Image\s+\(?([a-dA-D1-4])\)?:\s*(.+)$/gim;
+  let match: RegExpExecArray | null;
+  while ((match = rx.exec(body)) !== null) {
+    map[match[1].toLowerCase()] = match[2].trim();
+  }
+  return map;
+}
+
+/**
+ * Extracts optional `[img:...]` or inline `data:image/...;base64,...` token from option text.
+ */
+function extractInlineOptionImage(rawText: string): { cleanText: string; explicitRef?: string } {
+  const bracketMatch = rawText.match(/\[img:([^\]]+)\]/i);
+  if (bracketMatch) {
+    return {
+      cleanText: rawText.replace(bracketMatch[0], '').trim(),
+      explicitRef: bracketMatch[1].trim(),
+    };
+  }
+  const dataUriMatch = rawText.match(/(data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+)/);
+  if (dataUriMatch) {
+    return {
+      cleanText: rawText.replace(dataUriMatch[0], '').trim(),
+      explicitRef: dataUriMatch[1].trim(),
+    };
+  }
+  return { cleanText: rawText };
+}
+
+function parseQuestionAndOptions(
+  block: string,
+  portalId: string,
+  uniqueId: string,
+  type: QuestionType,
+  exam: string,
+  answerKeyRaw: string,
+  optionImageOverrides: Record<string, string>
+): { questionText: string; options: QuestionOption[] } {
   const lines = block.replace(/\r\n/g, '\n').split('\n');
   const stemLines: string[] = [];
   const options: QuestionOption[] = [];
@@ -103,17 +267,73 @@ function parseQuestionAndOptions(block: string): { questionText: string; options
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line) continue;
-    const optMatch = line.match(/^[-*]?\s*\(([a-dA-D])\)\s+([\s\S]+)$/);
-    if (optMatch) {
+
+    // Match:
+    //  - (a) Option text
+    //  - 1. Option text
+    //  - Option (a): Option text
+    //  - Option 1: Option text
+    const parenOpt = line.match(/^[-*]?\s*\(([a-dA-D])\)\s+([\s\S]+)$/);
+    const numOpt = !parenOpt ? line.match(/^[-*]?\s*([1-4])\.\s+([\s\S]+)$/) : null;
+    const namedOpt =
+      !parenOpt && !numOpt
+        ? line.match(/^[-*]?\s*Option\s+\(?([a-dA-D1-4])\)?\s*[:.-]\s*([\s\S]+)$/i)
+        : null;
+
+    const matched = parenOpt || numOpt || namedOpt;
+    if (matched) {
+      const label = matched[1].toLowerCase();
+      const { cleanText, explicitRef } = extractInlineOptionImage(matched[2].trim());
+      const resolvedImage = resolveOptionImage(
+        portalId,
+        uniqueId,
+        label,
+        explicitRef || optionImageOverrides[label]
+      );
       options.push({
-        label: optMatch[1].toLowerCase(),
-        text: optMatch[2].trim(),
+        label,
+        text: cleanText,
+        ...(resolvedImage ? { imageUrl: resolvedImage } : {}),
       });
     } else if (options.length > 0) {
-      // Continuation line of the previous option
-      options[options.length - 1].text += '\n' + line;
+      // Continuation line of the previous option (stop if it's an embedded note header)
+      const { cleanText, explicitRef } = extractInlineOptionImage(line);
+      const last = options[options.length - 1];
+      if (cleanText) {
+        last.text = last.text ? `${last.text}\n${cleanText}` : cleanText;
+      }
+      if (explicitRef && !last.imageUrl) {
+        const resolved = resolveOptionImage(portalId, uniqueId, last.label, explicitRef);
+        if (resolved) last.imageUrl = resolved;
+      }
     } else {
       stemLines.push(line);
+    }
+  }
+
+  // If an MCQ has inline graphical options with < 2 bulleted items, synthesize 4 selectable
+  // option choices so live exams & review remain 100% interactive (and pick up any base64 images).
+  if (type === 'MCQ' && options.length < 2) {
+    if (options.length === 1) {
+      // Move solitary matched line back into stem so nothing is lost
+      stemLines.push(`(${options[0].label}) ${options[0].text}`);
+      options.length = 0;
+    }
+    const useNumeric =
+      /csir/i.test(exam) || /^[1-4]\b/.test(answerKeyRaw.trim());
+    const labels = useNumeric ? ['1', '2', '3', '4'] : ['a', 'b', 'c', 'd'];
+    for (const lbl of labels) {
+      const resolvedImage = resolveOptionImage(
+        portalId,
+        uniqueId,
+        lbl,
+        optionImageOverrides[lbl]
+      );
+      options.push({
+        label: lbl,
+        text: resolvedImage ? '' : `Option (${lbl.toUpperCase()})`,
+        ...(resolvedImage ? { imageUrl: resolvedImage } : {}),
+      });
     }
   }
 
@@ -124,7 +344,7 @@ function parseQuestionAndOptions(block: string): { questionText: string; options
 }
 
 /**
- * Parses a single raw data sheet string in the RECORD NNN/TOTAL format.
+ * Parses a single raw data sheet string in the RECORD NNN or RECORD NNN/TOTAL format.
  */
 export function parseRawQuestionSheet(
   rawText: string,
@@ -132,7 +352,7 @@ export function parseRawQuestionSheet(
   sourceSheetLabel: string
 ): QuestionRecord[] {
   const normalized = rawText.replace(/\r\n/g, '\n');
-  const recordRegex = /^RECORD\s+(\d+)\/\d+\s*$/gm;
+  const recordRegex = /^RECORD\s+(\d+)(?:\/\d+)?\s*$/gm;
   const matches: { index: number; endOfHeader: number; recordNumber: number }[] = [];
 
   let m: RegExpExecArray | null;
@@ -151,7 +371,7 @@ export function parseRawQuestionSheet(
     const end = i + 1 < matches.length ? matches[i + 1].index : normalized.length;
     const body = normalized
       .slice(start, end)
-      .replace(/\n-{10,}\s*$/m, '')
+      .replace(/\n[-=]{10,}\s*$/m, '')
       .trim();
 
     if (!body) continue;
@@ -171,7 +391,8 @@ export function parseRawQuestionSheet(
     const year = Number.isFinite(yearParsed)
       ? yearParsed
       : parseInt(decodedId.yearMonth.slice(0, 4), 10) || 2026;
-    const field = getLineField('Field') || decodedId.fieldCode;
+    const rawField = getLineField('Field') || decodedId.fieldCode;
+    const field = normalizeFieldName(rawField, decodedId.fieldCode);
     const marksLabelRaw = getLineField('Marks Allotted');
     const marksAllotted = parseMarksNumber(marksLabelRaw, decodedId.marksTenths);
     const marksAllottedLabel = marksLabelRaw || `${marksAllotted} Marks`;
@@ -180,42 +401,51 @@ export function parseRawQuestionSheet(
     const tagsLine = getLineField('Sub-Field Tags');
     const tags = parseHashtagList(tagsLine);
 
-    // Determine Question Type (ID code + NAT input box check)
     const isNat =
       decodedId.typeCode === 'NAT' ||
       /numerical answer type/i.test(natInputSpec);
     const type: QuestionType = isNat ? 'NAT' : 'MCQ';
-    const answerKey = normalizeAnswerKey(answerKeyRaw, type);
 
-    // Extract multi-line sections cleanly (use (?![\s\S]) for true end-of-string under /m flag)
+    const optionImageOverrides = extractOptionImageLines(body);
+
     const questionMatch = body.match(
-      /^Question:\s*\n([\s\S]*?)(?=\n(?:Diagram Description:|Diagram SVG:|Diagram Image:|Detailed Solution Description:)|(?![\s\S]))/im
+      /^Question:\s*\n([\s\S]*?)(?=\n(?:Option Image\s|Diagram Description:|Diagram SVG:|Diagram Image:|Detailed Solution Description:)|(?![\s\S]))/im
     );
     const questionBlock = questionMatch ? questionMatch[1].trim() : '';
-    const { questionText, options } = parseQuestionAndOptions(questionBlock);
+    const { questionText, options } = parseQuestionAndOptions(
+      questionBlock,
+      portal.id,
+      uniqueId,
+      type,
+      exam,
+      answerKeyRaw,
+      optionImageOverrides
+    );
 
     const diagramDescMatch = body.match(
-      /^Diagram Description:\s*([\s\S]*?)(?=\n(?:Diagram SVG:|Diagram Image:|Detailed Solution Description:)|(?![\s\S]))/im
+      /^Diagram Description:\s*([\s\S]*?)(?=\n(?:Option Image\s|Diagram SVG:|Diagram Image:|Detailed Solution Description:)|(?![\s\S]))/im
     );
     const diagramDescription = diagramDescMatch ? diagramDescMatch[1].trim() : undefined;
 
     const diagramSvgMatch = body.match(
-      /^Diagram SVG:\s*\n?([\s\S]*?)(?=\n(?:Diagram Image:|Detailed Solution Description:)|(?![\s\S]))/im
+      /^Diagram SVG:\s*\n?([\s\S]*?)(?=\n(?:Option Image\s|Diagram Image:|Detailed Solution Description:)|(?![\s\S]))/im
     );
     const rawDiagramSvg = diagramSvgMatch ? diagramSvgMatch[1].trim() : undefined;
     const diagramSvg = rawDiagramSvg ? sanitizeSvgMarkup(rawDiagramSvg) : undefined;
 
     const diagramImgMatch = body.match(/^Diagram Image:\s*(.+)$/im);
-    const diagramImageUrl = diagramImgMatch ? diagramImgMatch[1].trim() : undefined;
+    const explicitDiagramImg = diagramImgMatch ? diagramImgMatch[1].trim() : undefined;
+    const diagramImageUrl = resolveQuestionDiagramImage(portal.id, uniqueId, explicitDiagramImg);
 
     const solutionMatch = body.match(
       /^Detailed Solution Description:\s*\n?([\s\S]*?)(?![\s\S])/im
     );
     const solutionText = solutionMatch
-      ? solutionMatch[1].replace(/\n-{5,}\s*$/, '').trim()
+      ? solutionMatch[1].replace(/\n[-=]{5,}\s*$/, '').trim()
       : '';
 
-    // Resolve human-readable Sub-Field name from portal code map or primary tag
+    const keyParsed = normalizeAnswerKeyDetailed(answerKeyRaw, type, options, solutionText);
+
     const subFieldFromMap = portal.subFieldLabels[decodedId.subFieldCode];
     const subFieldFromTag = tags.find(
       (t) => t.toLowerCase() !== field.toLowerCase() && t.toLowerCase() !== 'demo question'
@@ -237,7 +467,9 @@ export function parseRawQuestionSheet(
       type,
       marksAllotted,
       marksAllottedLabel,
-      answerKey,
+      answerKey: keyParsed.answerKey,
+      acceptedKeys: keyParsed.acceptedKeys,
+      isDropped: keyParsed.isDropped,
       answerKeyRaw,
       natInputSpec: isNat ? natInputSpec : undefined,
       tags,
@@ -274,7 +506,6 @@ export function buildParsedPortalBank(portal: PortalDefinition): ParsedPortalBan
           duplicateSheet: q.sourceSheet,
           duplicateRecordNumber: q.recordNumber,
         });
-        // Preserve first occurrence in index so duplicate IDs never silently corrupt lookups
         continue;
       }
       questionMap.set(q.uniqueId, q);
@@ -282,7 +513,6 @@ export function buildParsedPortalBank(portal: PortalDefinition): ParsedPortalBan
     }
   }
 
-  // Active-only Field -> Sub-Field -> Hashtag counts
   const fieldAccumulator = new Map<
     string,
     {

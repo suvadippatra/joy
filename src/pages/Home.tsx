@@ -376,13 +376,15 @@ export default function Home() {
                     <ArrowRight size={15} />
                   </Link>
                   <Link
-                    to={`/bank/${bank.portal.id}?tab=builder`}
+                    to={`/bank/${bank.portal.id}/custom-test`}
+                    state={{ from: '/' }}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-blue-400 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors"
                   >
                     <span>Create Custom Test</span>
                   </Link>
                   <Link
-                    to={`/bank/${bank.portal.id}?tab=history`}
+                    to={`/bank/${bank.portal.id}/history`}
+                    state={{ from: '/' }}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
                   >
                     <span>History</span>

@@ -9,15 +9,22 @@ import {
   ListOrdered,
   AlertCircle,
   Hash,
+  Atom,
 } from 'lucide-react';
 import {
   ActiveExamSession,
   DEFAULT_MARKING_SCHEME,
   ParsedPortalBank,
+  PhysicsConstant,
   QuestionType,
   TimerMode,
 } from '../../types/questionBank';
 import { saveActiveExamSession } from '../../hooks/useQuestionBankHistory';
+import {
+  loadSavedPhysicsConstants,
+  savePhysicsConstants,
+} from '../../data/questionBank/physicsConstants';
+import { PhysicsConstantsEditorModal } from './PhysicsConstantsEditorModal';
 import { ExplorerTestPreset } from './BankExplorerTab';
 
 interface CustomTestBuilderTabProps {
@@ -53,6 +60,17 @@ export function CustomTestBuilderTab({ bank, initialPreset }: CustomTestBuilderT
   const [customTitle, setCustomTitle] = useState<string>('');
   const [subFieldSearch, setSubFieldSearch] = useState<string>('');
   const [tagSearch, setTagSearch] = useState<string>('');
+  const [physicsConstants, setPhysicsConstants] = useState<PhysicsConstant[]>(() =>
+    loadSavedPhysicsConstants()
+  );
+  const [constantsModalOpen, setConstantsModalOpen] = useState(false);
+
+  const handleConstantsChange = (next: PhysicsConstant[]) => {
+    setPhysicsConstants(next);
+    savePhysicsConstants(next);
+  };
+
+  const activeConstantsCount = physicsConstants.filter((c) => c.enabled !== false).length;
 
   const parsedRequested = parseInt(requestedCountInput, 10);
   const requestedCount = Number.isFinite(parsedRequested) && parsedRequested > 0 ? parsedRequested : 1;
@@ -237,9 +255,18 @@ export function CustomTestBuilderTab({ bank, initialPreset }: CustomTestBuilderT
       markingScheme: { ...DEFAULT_MARKING_SCHEME },
       questionIds: picked.map((q) => q.uniqueId),
       filterSummary,
+      constants: physicsConstants.filter((c) => c.enabled !== false),
     };
 
     saveActiveExamSession(session);
+    // Enter fullscreen synchronously inside user click gesture (best-effort)
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        void document.documentElement.requestFullscreen().catch(() => {});
+      }
+    } catch {
+      // ignore browsers blocking fullscreen
+    }
     navigate(`/bank/${bank.portal.id}/exam/${sessionId}`);
   };
 
@@ -667,6 +694,26 @@ export function CustomTestBuilderTab({ bank, initialPreset }: CustomTestBuilderT
           </div>
         </div>
 
+        {/* Physics Constants Editor Row */}
+        <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <Atom className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
+              Physics Constants
+            </span>
+            <span className="text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+              ({activeConstantsCount} active)
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setConstantsModalOpen(true)}
+            className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-blue-500 text-blue-600 dark:text-blue-400 font-semibold shrink-0 transition-colors"
+          >
+            Edit List
+          </button>
+        </div>
+
         {/* Marking Rule Summary */}
         <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 px-3.5 py-2.5 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 tabular-nums">
           <span className="font-semibold text-slate-700 dark:text-slate-200">Marking Scheme</span>
@@ -691,6 +738,13 @@ export function CustomTestBuilderTab({ bank, initialPreset }: CustomTestBuilderT
           </span>
         </button>
       </aside>
+
+      <PhysicsConstantsEditorModal
+        isOpen={constantsModalOpen}
+        onClose={() => setConstantsModalOpen(false)}
+        constants={physicsConstants}
+        onChange={handleConstantsChange}
+      />
     </div>
   );
 }

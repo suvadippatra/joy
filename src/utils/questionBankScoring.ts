@@ -28,9 +28,18 @@ export function isResponseCorrect(question: QuestionRecord, userAnswer: string |
   const cleanedUser = userAnswer.trim();
   if (!cleanedUser) return false;
 
+  if (question.isDropped) {
+    // Official dropped/bonus questions award credit when attempted
+    return true;
+  }
+
   if (question.type === 'MCQ') {
-    const userLetter = cleanedUser.replace(/[()]/g, '').trim().toLowerCase();
-    return userLetter === question.answerKey.trim().toLowerCase();
+    const userToken = cleanedUser.replace(/[()]/g, '').trim().toLowerCase();
+    const accepted =
+      question.acceptedKeys && question.acceptedKeys.length > 0
+        ? question.acceptedKeys
+        : [question.answerKey];
+    return accepted.some((k) => k.trim().toLowerCase() === userToken);
   }
 
   // NAT comparison: check numeric equivalence with small tolerance

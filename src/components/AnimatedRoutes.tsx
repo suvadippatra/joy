@@ -6,6 +6,8 @@ import ReportsView from '../pages/ReportsView';
 import RecentTestsView from '../pages/RecentTestsView';
 import Settings from '../pages/Settings';
 import QuestionBankPortal from '../pages/QuestionBankPortal';
+import QuestionBankCustomTestPage from '../pages/QuestionBankCustomTestPage';
+import QuestionBankHistoryPage from '../pages/QuestionBankHistoryPage';
 import QuestionBankExam from '../pages/QuestionBankExam';
 import QuestionBankAttemptView from '../pages/QuestionBankAttemptView';
 import { PageTransition } from './PageTransition';
@@ -29,7 +31,7 @@ function RouteLoader() {
 
 export function AnimatedRoutes() {
   const location = useLocation();
-  
+
   return (
     <Suspense fallback={<RouteLoader />}>
       <Routes location={location}>
@@ -38,9 +40,18 @@ export function AnimatedRoutes() {
         <Route path="/settings" element={<PageTransition key="settings"><Settings /></PageTransition>} />
         <Route path="/reports" element={<PageTransition key="reports"><ReportsView /></PageTransition>} />
         <Route path="/subject/:subject" element={<PageTransition key={location.pathname}><SubjectView /></PageTransition>} />
+
+        {/* Question Bank Independent Pages & Hierarchical Sub-Pages */}
         <Route path="/bank/:portalId" element={<PageTransition key={location.pathname}><QuestionBankPortal /></PageTransition>} />
+        <Route path="/bank/:portalId/all" element={<PageTransition key={location.pathname}><QuestionBankPortal viewAll /></PageTransition>} />
+        <Route path="/bank/:portalId/field/:fieldName" element={<PageTransition key={location.pathname}><QuestionBankPortal /></PageTransition>} />
+        <Route path="/bank/:portalId/field/:fieldName/all" element={<PageTransition key={location.pathname}><QuestionBankPortal viewAll /></PageTransition>} />
+        <Route path="/bank/:portalId/field/:fieldName/:subCode" element={<PageTransition key={location.pathname}><QuestionBankPortal /></PageTransition>} />
+        <Route path="/bank/:portalId/custom-test" element={<PageTransition key={location.pathname}><QuestionBankCustomTestPage /></PageTransition>} />
+        <Route path="/bank/:portalId/history" element={<PageTransition key={location.pathname}><QuestionBankHistoryPage /></PageTransition>} />
         <Route path="/bank/:portalId/exam/:sessionId" element={<QuestionBankExam />} />
         <Route path="/bank/:portalId/attempt/:attemptId" element={<PageTransition key={location.pathname}><QuestionBankAttemptView /></PageTransition>} />
+
         <Route path="/test/:id" element={<PageTransition key={location.pathname}><CBTViewer /></PageTransition>} />
         <Route path="/maker" element={<PageTransition key="maker"><CBTMaker /></PageTransition>} />
         <Route path="/create" element={<PageTransition key="create"><CBTMaker /></PageTransition>} />
@@ -54,4 +65,3 @@ export function AnimatedRoutes() {
     </Suspense>
   );
 }
-
