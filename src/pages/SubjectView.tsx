@@ -38,6 +38,7 @@ export default function SubjectView() {
 
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [selectedTestToStart, setSelectedTestToStart] = useState<CBTTest | null>(null);
+  const [noticeError, setNoticeError] = useState<string | null>(null);
   const navigate = useNavigate();
   
   const { tests, deleteLocalTest, getLocalTestHTML } = useCBTData();
@@ -64,6 +65,18 @@ export default function SubjectView() {
       <Header title={`${subject} Tests`} showBack onBack={() => navigate('/')} />
       
       <main className="flex-1 w-full px-3 py-4 sm:p-6 lg:p-8 flex flex-col gap-6 sm:gap-8 mx-auto xl:max-w-[90rem]">
+        {noticeError && (
+          <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs sm:text-sm text-rose-800 dark:text-rose-200">
+            <span>{noticeError}</span>
+            <button
+              type="button"
+              onClick={() => setNoticeError(null)}
+              className="font-semibold underline shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         
         {/* Categories Tabs - Centered with smooth horizontal scroll if many categories */}
         <div className="flex items-center justify-center border-b-2 border-blue-200/80 dark:border-slate-700 w-full overflow-x-auto no-scrollbar">
@@ -180,7 +193,7 @@ export default function SubjectView() {
                                 if (html) {
                                   triggerHtmlDownload(`${test.title.replace(/[^a-zA-Z0-9_-]/g, '_')}_Offline`, html);
                                 } else {
-                                  alert('Test file content could not be retrieved.');
+                                  setNoticeError('Test file content could not be retrieved.');
                                 }
                                 setOpenMenuId(null);
                               }}

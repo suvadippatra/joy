@@ -1,17 +1,20 @@
 import React, { lazy, Suspense } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import Home from '../pages/Home';
+import SubjectView from '../pages/SubjectView';
+import ReportsView from '../pages/ReportsView';
+import RecentTestsView from '../pages/RecentTestsView';
+import Settings from '../pages/Settings';
+import QuestionBankPortal from '../pages/QuestionBankPortal';
+import QuestionBankExam from '../pages/QuestionBankExam';
+import QuestionBankAttemptView from '../pages/QuestionBankAttemptView';
 import { PageTransition } from './PageTransition';
 
-const SubjectView = lazy(() => import('../pages/SubjectView'));
 const CBTViewer = lazy(() => import('../pages/CBTViewer'));
 const CBTMaker = lazy(() => import('../pages/CBTMaker'));
 const DocStudio = lazy(() => import('../pages/DocStudio'));
 const QPMaker = lazy(() => import('../pages/QPMaker'));
 const WeatherPage = lazy(() => import('../pages/WeatherPage'));
-const Settings = lazy(() => import('../pages/Settings'));
-const ReportsView = lazy(() => import('../pages/ReportsView'));
-const RecentTestsView = lazy(() => import('../pages/RecentTestsView'));
 
 function RouteLoader() {
   return (
@@ -35,6 +38,9 @@ export function AnimatedRoutes() {
         <Route path="/settings" element={<PageTransition key="settings"><Settings /></PageTransition>} />
         <Route path="/reports" element={<PageTransition key="reports"><ReportsView /></PageTransition>} />
         <Route path="/subject/:subject" element={<PageTransition key={location.pathname}><SubjectView /></PageTransition>} />
+        <Route path="/bank/:portalId" element={<PageTransition key={location.pathname}><QuestionBankPortal /></PageTransition>} />
+        <Route path="/bank/:portalId/exam/:sessionId" element={<QuestionBankExam />} />
+        <Route path="/bank/:portalId/attempt/:attemptId" element={<PageTransition key={location.pathname}><QuestionBankAttemptView /></PageTransition>} />
         <Route path="/test/:id" element={<PageTransition key={location.pathname}><CBTViewer /></PageTransition>} />
         <Route path="/maker" element={<PageTransition key="maker"><CBTMaker /></PageTransition>} />
         <Route path="/create" element={<PageTransition key="create"><CBTMaker /></PageTransition>} />

@@ -3,6 +3,7 @@ import { useTheme } from './ThemeProvider';
 import { useNavigate, Link } from 'react-router-dom';
 import { useState, useRef, useEffect, ReactNode } from 'react';
 import { useCBTData } from '../hooks/useCBTData';
+import { useAllQuestionBanks } from '../hooks/useQuestionBank';
 import { PWAInstallButton } from './PWAInstallButton';
 import { CBTTest } from '../data/cbtData';
 import { StartExamModal } from './StartExamModal';
@@ -34,6 +35,7 @@ export default function Header({
   const searchRef = useRef<HTMLDivElement>(null);
   
   const { tests } = useCBTData();
+  const questionBanks = useAllQuestionBanks();
 
   const [typedText, setTypedText] = useState('Test');
   const [wordIndex, setWordIndex] = useState(0);
@@ -98,7 +100,35 @@ export default function Header({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const searchResults = tests.filter(t => t.title.toLowerCase().includes(searchQuery.toLowerCase()));
+  const trimmedQuery = searchQuery.trim().toLowerCase();
+  const searchResults = trimmedQuery
+    ? tests.filter((t) => t.title.toLowerCase().includes(trimmedQuery))
+    : [];
+
+  const bankPortalResults = trimmedQuery
+    ? questionBanks.filter(
+        (b) =>
+          b.portal.name.toLowerCase().includes(trimmedQuery) ||
+          b.fields.some((f) => f.name.toLowerCase().includes(trimmedQuery))
+      )
+    : [];
+
+  const bankQuestionResults = trimmedQuery
+    ? questionBanks
+        .flatMap((b) =>
+          b.questions
+            .filter((q) => {
+              const hay = `${q.uniqueId} ${q.subField} ${q.field} ${q.tags.join(' ')} ${q.questionText}`.toLowerCase();
+              return hay.includes(trimmedQuery);
+            })
+            .slice(0, 4)
+            .map((q) => ({ portalId: b.portal.id, portalName: b.portal.name, question: q }))
+        )
+        .slice(0, 4)
+    : [];
+
+  const hasAnySearchResults =
+    searchResults.length > 0 || bankPortalResults.length > 0 || bankQuestionResults.length > 0;
 
   return (
     <>
@@ -172,25 +202,68 @@ export default function Header({
                 )}
               </div>
               {/* Search Results Dropdown */}
-              {isSearchOpen && searchQuery && (
-                <div className="absolute right-0 mt-2 w-72 sm:w-80 max-h-80 overflow-y-auto bg-white dark:bg-slate-800 border border-blue-100 dark:border-blue-800 rounded-2xl shadow-xl shadow-blue-900/10 dark:shadow-black/40 py-2 z-50">
-                  {searchResults.length > 0 ? (
-                    searchResults.map(test => (
-                      <button 
-                        key={test.id} 
-                        onClick={() => {
-                          setIsSearchOpen(false);
-                          setSelectedSearchTest(test);
-                        }}
-                        className="w-full text-left px-4 py-3 hover:bg-blue-50 dark:hover:bg-blue-900/30 border-b border-slate-50 dark:border-slate-700/50 last:border-0 transition-colors"
-                      >
-                        <h4 className="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">{test.title}</h4>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">{test.subject} &bull; {test.category}</p>
-                      </button>
-                    ))
+              {isSearchOpen && searchQuery.trim() && (
+                <div className="absolute right-0 mt-2 w-72 sm:w-88 max-h-96 overflow-y-auto bg-white dark:bg-slate-800 border border-blue-100 dark:border-blue-800 rounded-2xl shadow-xl shadow-blue-900/10 dark:shadow-black/40 py-2 z-50">
+                  {hasAnySearchResults ? (
+                    <>
+                      {bankPortalResults.map((b) => (
+                        <button
+                          key={`portal-${b.portal.id}`}
+                          type="button"
+                          onClick={() => {
+                            setIsSearchOpen(false);
+                            setSearchQuery('');
+                            navigate(`/bank/${b.portal.id}`);
+                          }}
+                          className="w-full text-left px-4 py-2.5 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 border-b border-slate-50 dark:border-slate-700/50 transition-colors"
+                        >
+                          <h4 className="font-semibold text-xs sm:text-sm text-indigo-700 dark:text-indigo-300 truncate">
+                            {b.portal.name}
+                          </h4>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate tabular-nums">
+                            Question Bank Portal &bull; {b.stats.totalQuestions} Questions
+                          </p>
+                        </button>
+                      ))}
+
+                      {bankQuestionResults.map(({ portalId, portalName, question }) => (
+                        <button
+                          key={`qb-${question.uniqueId}`}
+                          type="button"
+                          onClick={() => {
+                            const q = searchQuery.trim();
+                            setIsSearchOpen(false);
+                            setSearchQuery('');
+                            navigate(`/bank/${portalId}?q=${encodeURIComponent(q)}`);
+                          }}
+                          className="w-full text-left px-4 py-2.5 hover:bg-blue-50 dark:hover:bg-blue-900/30 border-b border-slate-50 dark:border-slate-700/50 transition-colors"
+                        >
+                          <h4 className="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">
+                            {question.subField} ({question.type})
+                          </h4>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate font-mono">
+                            {portalName} &bull; {question.uniqueId}
+                          </p>
+                        </button>
+                      ))}
+
+                      {searchResults.map(test => (
+                        <button 
+                          key={test.id} 
+                          onClick={() => {
+                            setIsSearchOpen(false);
+                            setSelectedSearchTest(test);
+                          }}
+                          className="w-full text-left px-4 py-2.5 hover:bg-blue-50 dark:hover:bg-blue-900/30 border-b border-slate-50 dark:border-slate-700/50 last:border-0 transition-colors"
+                        >
+                          <h4 className="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">{test.title}</h4>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">{test.subject} &bull; {test.category}</p>
+                        </button>
+                      ))}
+                    </>
                   ) : (
                     <div className="px-4 py-6 text-center text-slate-500 dark:text-slate-400 text-xs sm:text-sm">
-                      No tests found matching "{searchQuery}"
+                      No tests or questions found matching "{searchQuery}"
                     </div>
                   )}
                 </div>

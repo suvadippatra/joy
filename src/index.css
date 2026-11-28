@@ -612,5 +612,29 @@ html, body {
   }
 }
 
+/* ==========================================================================
+   Question Bank Academic Print Sheet
+   ========================================================================== */
+.qb-print-only {
+  display: none;
+}
 
+@media print {
+  body.qb-printing .qb-screen-only {
+    display: none !important;
+  }
 
+  body.qb-printing .qb-print-only {
+    display: block !important;
+    padding: 14mm 15mm !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body.qb-printing .qb-print-only section {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}

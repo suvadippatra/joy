@@ -8,6 +8,9 @@ import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { Upload, X, Leaf, Dna, Activity, FlaskConical, Microscope, Clock, Percent, Target, ArrowRight, Edit3, Check, Sparkles, Database, Calculator, BookOpen, GraduationCap, Layers, FileText, Printer } from 'lucide-react';
 import Footer from '../components/Footer';
 import { useReports } from '../hooks/useReports';
+import { useAllQuestionBanks } from '../hooks/useQuestionBank';
+import { useQuestionBankHistory } from '../hooks/useQuestionBankHistory';
+import { formatDurationSeconds } from '../utils/questionBankScoring';
 import { StartExamModal } from '../components/StartExamModal';
 
 interface PendingImportData {
@@ -25,11 +28,14 @@ interface PendingImportData {
 export default function Home() {
   const { tests, addLocalTest } = useCBTData();
   const { reports } = useReports();
+  const questionBanks = useAllQuestionBanks();
+  const { allAttempts: qbAttempts } = useQuestionBankHistory();
   const { subjects, getCategoriesForSubject, addSubject } = useSubjectCategories();
   const navigate = useNavigate();
   
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [selectedTestToStart, setSelectedTestToStart] = useState<CBTTest | null>(null);
+  const [recentTab, setRecentTab] = useState<'all' | '12th' | 'advanced'>('all');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Pending Import State for Renaming before saving
@@ -38,16 +44,89 @@ export default function Home() {
   const [isCustomSubject, setIsCustomSubject] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
 
-  // Group unique tests in reports by their most recent attempt
+  const level12Subjects = useMemo(
+    () => subjects.filter((s) => s.toLowerCase() !== 'miscellaneous'),
+    [subjects]
+  );
+  const miscSubjects = useMemo(
+    () => subjects.filter((s) => s.toLowerCase() === 'miscellaneous'),
+    [subjects]
+  );
+
+  // Unified Recent Exams list supporting All / 12th Level / Advanced Physics tabs
   const recentExams = useMemo(() => {
-    const uniqueMap = new Map();
-    reports.forEach(r => {
-      if (!uniqueMap.has(r.testId)) {
-        uniqueMap.set(r.testId, r);
-      }
-    });
-    return Array.from(uniqueMap.values()).slice(0, 3);
-  }, [reports]);
+    type UnifiedRecent =
+      | {
+          kind: '12th';
+          id: string;
+          title: string;
+          label: string;
+          date: string;
+          scoreText: string;
+          accuracy: number;
+          timeText: string;
+          testId: string;
+          subject: string;
+        }
+      | {
+          kind: 'advanced';
+          id: string;
+          portalId: string;
+          title: string;
+          label: string;
+          date: string;
+          scoreText: string;
+          accuracy: number;
+          timeText: string;
+        };
+
+    const items: UnifiedRecent[] = [];
+
+    if (recentTab === 'all' || recentTab === '12th') {
+      const uniqueMap = new Map<string, (typeof reports)[number]>();
+      reports.forEach((r) => {
+        if (!uniqueMap.has(r.testId)) {
+          uniqueMap.set(r.testId, r);
+        }
+      });
+      uniqueMap.forEach((r) => {
+        items.push({
+          kind: '12th',
+          id: r.id,
+          title: r.testTitle,
+          label: `12th Level · ${r.subject}`,
+          date: r.date,
+          scoreText: String(r.score),
+          accuracy: r.accuracy,
+          timeText: r.time,
+          testId: r.testId,
+          subject: r.subject,
+        });
+      });
+    }
+
+    if (recentTab === 'all' || recentTab === 'advanced') {
+      qbAttempts.forEach((a) => {
+        items.push({
+          kind: 'advanced',
+          id: a.id,
+          portalId: a.portalId,
+          title: a.testTitle,
+          label: a.portalName,
+          date: a.date,
+          scoreText: `${a.stats.score}/${a.stats.maxScore}`,
+          accuracy: a.stats.accuracy,
+          timeText: formatDurationSeconds(a.timeTakenSeconds),
+        });
+      });
+    }
+
+    return items
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 3);
+  }, [reports, qbAttempts, recentTab]);
+
+  const hasAnyHistory = reports.length > 0 || qbAttempts.length > 0;
 
   const getSubjectIcon = (subject: string) => {
     const lower = subject.toLowerCase();
@@ -185,9 +264,14 @@ export default function Home() {
       <Header title="CBT Test" isHome={true} />
       
       <main className="w-full px-3 py-4 sm:p-6 lg:p-8 flex flex-col gap-5 sm:gap-6 mx-auto xl:max-w-[90rem]">
-        {/* Header with Subjects, Reports, and Upload Test on one single line */}
+        {/* 12th Level Category Header with Reports & Upload Test */}
         <div className="flex items-center justify-between gap-2 flex-nowrap w-full">
-          <h2 className="text-lg sm:text-2xl font-bold text-slate-800 dark:text-slate-100 shrink-0">Subjects</h2>
+          <div className="flex items-center gap-2 min-w-0">
+            <GraduationCap size={22} className="text-blue-600 dark:text-blue-400 shrink-0" />
+            <h2 className="text-lg sm:text-2xl font-bold text-slate-800 dark:text-slate-100 truncate">
+              12th Level
+            </h2>
+          </div>
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <Link 
               to="/reports"
@@ -214,9 +298,9 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Subject Grid - Equal compact dimensions, no wrapping, clearly visible graphics */}
+        {/* 12th Level Subject Grid */}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-5">
-          {subjects.map((subject) => (
+          {level12Subjects.map((subject) => (
             <Link 
               key={subject} 
               to={`/subject/${subject.toLowerCase()}`}
@@ -238,132 +322,258 @@ export default function Home() {
           ))}
         </div>
 
-        {/* Dedicated প্রশ্নপত্র Maker & Studio Tools Card */}
-        <div className="mt-1 sm:mt-2 grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-5">
-          <Link
-            to="/qp-maker"
-            className="md:col-span-2 relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-indigo-600 via-blue-600 to-violet-600 text-white shadow-lg shadow-indigo-500/15 hover:shadow-xl hover:shadow-indigo-500/25 hover:-translate-y-0.5 transition-all duration-300 flex items-center justify-between gap-4 group"
-          >
-            <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.12)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.12)_1px,transparent_1px)] bg-[size:18px_18px] opacity-20" />
-            <div className="relative z-10 flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-md bg-white/20 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider">
-                  QPF v1.1 · বাংলা ও English LaTeX
-                </span>
-              </div>
-              <h3 className="text-base sm:text-xl font-black tracking-tight flex items-center gap-2 mt-0.5">
-                <span>প্রশ্নপত্র Maker (Question Paper Studio)</span>
-                <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
-              </h3>
-              <p className="text-xs sm:text-sm text-blue-100 font-medium max-w-xl">
-                Create printable A4 school &amp; board question papers with Bengali/English fractions ($\frac&#123;লব&#125;&#123;হর&#125;$, [EQ:\frac&#123;৩&#125;&#123;৪&#125;]), diagrams, OR linking, Auto-fit, .odt &amp; PDF export.
-              </p>
+        {/* Question Bank & Selective Exam Portals */}
+        <section className="space-y-3 sm:space-y-4 pt-1">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Database size={20} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <h2 className="text-lg sm:text-2xl font-bold text-slate-800 dark:text-slate-100 truncate">
+                Question Bank &amp; Selective Exam Portals
+              </h2>
             </div>
-            <div className="relative z-10 flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/15 backdrop-blur-sm border border-white/25 text-white shrink-0 group-hover:scale-105 transition-transform">
-              <Printer size={26} />
-            </div>
-          </Link>
-
-          <div className="grid grid-cols-2 md:grid-cols-1 gap-2.5 sm:gap-3">
-            <Link
-              to="/maker"
-              className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-purple-200/80 dark:border-purple-800/50 hover:border-purple-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
-            >
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 block">Online Exam</span>
-                <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">CBT Exam Maker</span>
-              </div>
-              <Sparkles size={18} className="text-purple-600 dark:text-purple-400 group-hover:scale-110 transition-transform shrink-0" />
-            </Link>
-
-            <Link
-              to="/doc-studio"
-              className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-emerald-200/80 dark:border-emerald-800/50 hover:border-emerald-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
-            >
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">Research &amp; Notes</span>
-                <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">Document Studio</span>
-              </div>
-              <FileText size={18} className="text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
-            </Link>
           </div>
-        </div>
 
-        {/* Recent Tests */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5">
+            {questionBanks.map((bank) => (
+              <div
+                key={bank.portal.id}
+                className="group relative overflow-hidden rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500 p-5 transition-all hover:shadow-lg flex flex-col justify-between gap-4"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                      {bank.portal.categoryLabel}
+                    </div>
+                    <h3 className="mt-1 text-lg sm:text-xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
+                      {bank.portal.name}
+                    </h3>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+                      <span className="font-bold text-slate-900 dark:text-slate-200">
+                        {bank.stats.totalQuestions} Questions
+                      </span>
+                      <span>&middot;</span>
+                      <span>{bank.stats.fieldCount} Fields</span>
+                      <span>&middot;</span>
+                      <span>{bank.stats.subFieldCount} Sub-Fields</span>
+                      <span>&middot;</span>
+                      <span>
+                        {bank.stats.mcqCount} MCQ / {bank.stats.natCount} NAT
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center shrink-0">
+                    <Microscope size={22} />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <Link
+                    to={`/bank/${bank.portal.id}`}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition-colors"
+                  >
+                    <span>Open Portal</span>
+                    <ArrowRight size={15} />
+                  </Link>
+                  <Link
+                    to={`/bank/${bank.portal.id}?tab=builder`}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-blue-400 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors"
+                  >
+                    <span>Create Custom Test</span>
+                  </Link>
+                  <Link
+                    to={`/bank/${bank.portal.id}?tab=history`}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                  >
+                    <span>History</span>
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Studio & Miscellaneous Section */}
+        <section className="space-y-3 pt-1">
+          <h2 className="text-base sm:text-lg font-bold text-slate-700 dark:text-slate-300">
+            Studio &amp; Miscellaneous
+          </h2>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-5">
+            <Link
+              to="/qp-maker"
+              className="md:col-span-2 relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-indigo-600 via-blue-600 to-violet-600 text-white shadow-lg shadow-indigo-500/15 hover:shadow-xl hover:shadow-indigo-500/25 hover:-translate-y-0.5 transition-all duration-300 flex items-center justify-between gap-4 group"
+            >
+              <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.12)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.12)_1px,transparent_1px)] bg-[size:18px_18px] opacity-20" />
+              <div className="relative z-10 flex flex-col gap-1">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded-md bg-white/20 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider">
+                    QPF v1.1 · বাংলা ও English LaTeX
+                  </span>
+                </div>
+                <h3 className="text-base sm:text-xl font-black tracking-tight flex items-center gap-2 mt-0.5">
+                  <span>প্রশ্নপত্র Maker (Question Paper Studio)</span>
+                  <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
+                </h3>
+                <p className="text-xs sm:text-sm text-blue-100 font-medium max-w-xl">
+                  Create printable A4 school &amp; board question papers with Bengali/English fractions ($\frac&#123;লব&#125;&#123;হর&#125;$, [EQ:\frac&#123;৩&#125;&#123;৪&#125;]), diagrams, OR linking, Auto-fit, .odt &amp; PDF export.
+                </p>
+              </div>
+              <div className="relative z-10 flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/15 backdrop-blur-sm border border-white/25 text-white shrink-0 group-hover:scale-105 transition-transform">
+                <Printer size={26} />
+              </div>
+            </Link>
+
+            <div className="grid grid-cols-2 md:grid-cols-1 gap-2.5 sm:gap-3">
+              <Link
+                to="/maker"
+                className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-purple-200/80 dark:border-purple-800/50 hover:border-purple-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
+              >
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 block">Online Exam</span>
+                  <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">CBT Exam Maker</span>
+                </div>
+                <Sparkles size={18} className="text-purple-600 dark:text-purple-400 group-hover:scale-110 transition-transform shrink-0" />
+              </Link>
+
+              <Link
+                to="/doc-studio"
+                className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-emerald-200/80 dark:border-emerald-800/50 hover:border-emerald-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
+              >
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">Research &amp; Notes</span>
+                  <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">Document Studio</span>
+                </div>
+                <FileText size={18} className="text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
+              </Link>
+
+              {miscSubjects.map((subject) => (
+                <Link
+                  key={subject}
+                  to={`/subject/${subject.toLowerCase()}`}
+                  className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-slate-200 dark:border-slate-700 hover:border-blue-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
+                >
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">General</span>
+                    <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">{subject}</span>
+                  </div>
+                  <Layers size={18} className="text-blue-600 dark:text-blue-400 shrink-0" />
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Recent Exams with Categorized Tabs */}
         <div className="mt-4 sm:mt-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-          <div className="flex items-center justify-between mb-3 sm:mb-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3 sm:mb-5">
             <h2 className="text-lg sm:text-2xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 truncate">
               Recent Exams
             </h2>
-            {recentExams.length > 0 && (
-              <Link 
-                to="/recent"
-                className="flex items-center gap-1 text-xs sm:text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
-              >
-                View More <ArrowRight size={15} />
-              </Link>
-            )}
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 text-xs">
+                {(
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: '12th', label: '12th Level' },
+                    { id: 'advanced', label: 'Advanced Physics' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setRecentTab(tab.id)}
+                    className={`px-3 py-1.5 rounded-lg font-semibold transition-colors ${
+                      recentTab === tab.id
+                        ? 'bg-blue-600 text-white'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {hasAnyHistory && (
+                <Link 
+                  to="/recent"
+                  className="flex items-center gap-1 text-xs sm:text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
+                >
+                  View More <ArrowRight size={15} />
+                </Link>
+              )}
+            </div>
           </div>
           
           {recentExams.length > 0 ? (
             <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
-              {recentExams.map((report) => {
-                const targetTest = tests.find(t => t.id === report.testId) || {
-                  id: report.testId,
-                  title: report.testTitle,
-                  subject: report.subject,
-                  category: 'Practice Sets' as const,
-                  dateAdded: report.date
-                };
-
-                return (
-                  <button 
-                    key={report.id} 
-                    type="button"
-                    onClick={() => setSelectedTestToStart(targetTest)}
-                    className="group relative text-left overflow-hidden bg-white dark:bg-slate-800/80 border border-blue-100 dark:border-blue-800/50 rounded-2xl flex flex-col p-3.5 sm:p-5 shadow-md shadow-blue-500/5 hover:shadow-xl hover:shadow-blue-500/10 dark:hover:shadow-black/50 hover:-translate-y-0.5 transition-all duration-300"
-                  >
-                    <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-bl-full opacity-10 group-hover:opacity-20 transition-opacity" />
-                    
-                    <div className="flex justify-between items-start mb-1.5 w-full">
-                      <p className="text-[11px] sm:text-xs font-semibold text-blue-500 dark:text-blue-400 uppercase tracking-wider truncate">
-                        {report.subject}
-                      </p>
-                      <span className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap ml-2">
-                        {new Date(report.date).toLocaleDateString()}
-                      </span>
-                    </div>
-                    
-                    <h3 className="text-xs sm:text-base font-bold text-slate-800 dark:text-slate-100 line-clamp-2 w-full leading-snug mb-2.5 sm:mb-4 flex-1">
-                      {report.testTitle}
-                    </h3>
-                    
-                    <div className="flex items-center justify-between pt-2 sm:pt-3 border-t border-slate-100 dark:border-slate-700/50 w-full">
-                      <div className="flex items-center gap-2 sm:gap-3">
-                        <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
-                          <Target size={13} className="text-blue-500" />
-                          <span className="text-xs sm:text-sm font-semibold">{report.score}</span>
-                        </div>
-                        <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
-                          <Percent size={13} className="text-emerald-500" />
-                          <span className="text-xs sm:text-sm font-semibold">{report.accuracy}%</span>
-                        </div>
+              {recentExams.map((item) => (
+                <button 
+                  key={`${item.kind}-${item.id}`} 
+                  type="button"
+                  onClick={() => {
+                    if (item.kind === 'advanced') {
+                      navigate(`/bank/${item.portalId}/attempt/${item.id}`);
+                    } else {
+                      const targetTest = tests.find((t) => t.id === item.testId) || {
+                        id: item.testId,
+                        title: item.title,
+                        subject: item.subject,
+                        category: 'Practice Sets' as const,
+                        dateAdded: item.date,
+                      };
+                      setSelectedTestToStart(targetTest);
+                    }
+                  }}
+                  className="group relative text-left overflow-hidden bg-white dark:bg-slate-800/80 border border-blue-100 dark:border-blue-800/50 rounded-2xl flex flex-col p-3.5 sm:p-5 shadow-md shadow-blue-500/5 hover:shadow-xl hover:shadow-blue-500/10 dark:hover:shadow-black/50 hover:-translate-y-0.5 transition-all duration-300"
+                >
+                  <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-bl-full opacity-10 group-hover:opacity-20 transition-opacity" />
+                  
+                  <div className="flex justify-between items-start mb-1.5 w-full">
+                    <p className={`text-[11px] sm:text-xs font-semibold uppercase tracking-wider truncate ${
+                      item.kind === 'advanced'
+                        ? 'text-indigo-600 dark:text-indigo-400'
+                        : 'text-blue-500 dark:text-blue-400'
+                    }`}>
+                      {item.label}
+                    </p>
+                    <span className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap ml-2 tabular-nums">
+                      {new Date(item.date).toLocaleDateString()}
+                    </span>
+                  </div>
+                  
+                  <h3 className="text-xs sm:text-base font-bold text-slate-800 dark:text-slate-100 line-clamp-2 w-full leading-snug mb-2.5 sm:mb-4 flex-1">
+                    {item.title}
+                  </h3>
+                  
+                  <div className="flex items-center justify-between pt-2 sm:pt-3 border-t border-slate-100 dark:border-slate-700/50 w-full tabular-nums">
+                    <div className="flex items-center gap-2 sm:gap-3">
+                      <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                        <Target size={13} className="text-blue-500" />
+                        <span className="text-xs sm:text-sm font-semibold">{item.scoreText}</span>
                       </div>
-                      <div className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                        <Clock size={12} />
-                        <span className="text-[10px] sm:text-xs font-medium">{report.time}</span>
+                      <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                        <Percent size={13} className="text-emerald-500" />
+                        <span className="text-xs sm:text-sm font-semibold">{item.accuracy}%</span>
                       </div>
                     </div>
-                  </button>
-                );
-              })}
+                    <div className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
+                      <Clock size={12} />
+                      <span className="text-[10px] sm:text-xs font-medium">{item.timeText}</span>
+                    </div>
+                  </div>
+                </button>
+              ))}
             </div>
           ) : (
-            <div className="w-full bg-slate-50 dark:bg-slate-800/30 border-2 border-dashed border-slate-200 dark:border-slate-700/50 rounded-3xl flex flex-col items-center justify-center p-6 sm:p-8 text-center min-h-[200px]">
-              <Activity size={40} className="text-slate-300 dark:text-slate-600 mb-3" />
-              <h3 className="text-base sm:text-lg font-bold text-slate-600 dark:text-slate-300 mb-1.5">No Recent Exams</h3>
+            <div className="w-full bg-slate-50 dark:bg-slate-800/30 border-2 border-dashed border-slate-200 dark:border-slate-700/50 rounded-3xl flex flex-col items-center justify-center p-6 sm:p-8 text-center min-h-[180px]">
+              <Activity size={36} className="text-slate-300 dark:text-slate-600 mb-3" />
+              <h3 className="text-base sm:text-lg font-bold text-slate-600 dark:text-slate-300 mb-1">
+                No Recent Exams
+              </h3>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-                When you complete a test, your analytics and score reports will appear here automatically.
+                Completed tests in this category will appear here automatically.
               </p>
             </div>
           )}
