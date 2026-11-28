@@ -41,7 +41,7 @@ import {
   gradeQuestionBankAttempt,
 } from '../utils/questionBankScoring';
 import { loadSavedPhysicsConstants } from '../data/questionBank/physicsConstants';
-import { MathText, QuestionDiagram } from '../components/questionBank/MathAndDiagramRenderer';
+import { MathText, QuestionDiagram, ZoomableImage } from '../components/questionBank/MathAndDiagramRenderer';
 import { NatVirtualKeypad } from '../components/questionBank/NatVirtualKeypad';
 import { NtaQuestionPalette } from '../components/questionBank/NtaQuestionPalette';
 import { ScientificCalculatorModal } from '../components/questionBank/ScientificCalculatorModal';
@@ -675,7 +675,7 @@ export default function QuestionBankExam() {
             </div>
 
             {/* Question Stem & Side Diagram */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-5">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-5 overflow-hidden">
               {(() => {
                 const hasDiagram = Boolean(
                   currentQuestion.diagramSvg || currentQuestion.diagramImageUrl
@@ -683,12 +683,12 @@ export default function QuestionBankExam() {
                 return (
                   <div
                     className={
-                      hasDiagram ? 'flex flex-col md:flex-row gap-4 items-start' : 'space-y-4'
+                      hasDiagram ? 'flex flex-col md:flex-row gap-4 items-start min-w-0' : 'space-y-4 min-w-0'
                     }
                   >
-                    <div className={hasDiagram ? 'flex-1 min-w-0 space-y-4 w-full' : 'space-y-4'}>
+                    <div className={hasDiagram ? 'flex-1 min-w-0 space-y-4 w-full overflow-hidden' : 'space-y-4 min-w-0 overflow-hidden'}>
                       <div
-                        className={`${fontScale.stemClass} text-slate-900 dark:text-slate-100 leading-relaxed`}
+                        className={`${fontScale.stemClass} text-slate-900 dark:text-slate-100 leading-relaxed min-w-0 overflow-x-auto`}
                       >
                         <MathText text={currentQuestion.questionText} />
                       </div>
@@ -701,15 +701,22 @@ export default function QuestionBankExam() {
                               hasDiagram ? 'gap-2' : 'xl:grid-cols-2 gap-2.5'
                             }`}
                           >
-                            {currentQuestion.options.map((opt) => {
+                            {currentQuestion.options.map((opt, optIdx) => {
                               const isSelected =
                                 currentEntry.answer?.toLowerCase() === opt.label.toLowerCase();
                               return (
-                                <button
-                                  key={opt.label}
-                                  type="button"
+                                <div
+                                  key={`${opt.label}-${optIdx}`}
+                                  role="button"
+                                  tabIndex={0}
                                   onClick={() => updateCurrentAnswer(opt.label)}
-                                  className={`w-full text-left rounded-xl border p-3 sm:p-3.5 flex items-start gap-3 transition-all ${
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      updateCurrentAnswer(opt.label);
+                                    }
+                                  }}
+                                  className={`w-full text-left rounded-xl border p-3 sm:p-3.5 flex items-start gap-3 transition-all cursor-pointer min-w-0 overflow-hidden ${
                                     isSelected
                                       ? 'border-blue-600 bg-blue-50/80 dark:bg-blue-950/40 dark:border-blue-500 ring-1 ring-blue-600/30'
                                       : 'border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30 hover:border-blue-400 dark:hover:border-blue-600'
@@ -725,18 +732,18 @@ export default function QuestionBankExam() {
                                     {opt.label}
                                   </span>
                                   <div
-                                    className={`min-w-0 flex-1 space-y-1.5 ${fontScale.optClass} text-slate-800 dark:text-slate-100 leading-relaxed`}
+                                    className={`min-w-0 flex-1 space-y-1.5 ${fontScale.optClass} text-slate-800 dark:text-slate-100 leading-relaxed overflow-x-auto`}
                                   >
                                     {opt.text && <MathText text={opt.text} inline />}
                                     {opt.imageUrl && (
-                                      <img
+                                      <ZoomableImage
                                         src={opt.imageUrl}
                                         alt={`Option ${opt.label}`}
                                         className="max-w-full max-h-44 rounded-lg border border-slate-200 dark:border-slate-700 bg-white p-1 object-contain"
                                       />
                                     )}
                                   </div>
-                                </button>
+                                </div>
                               );
                             })}
                           </div>

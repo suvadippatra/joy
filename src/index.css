@@ -292,9 +292,9 @@ html, body {
 
 /* KaTeX Clarity & Exam Typography Fixes */
 .katex {
-  font-size: 1.08em;
+  font-size: 1.06em;
   text-rendering: auto;
-  white-space: nowrap !important;
+  white-space: nowrap;
   display: inline-block;
   vertical-align: -0.1em;
   line-height: 1.25;
@@ -310,12 +310,14 @@ html, body {
 
 .katex-display {
   display: block;
-  margin: 0.75em 0;
+  margin: 0.65em 0;
   text-align: center;
+  max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
   white-space: nowrap !important;
   padding: 0.25rem 0;
+  -webkit-overflow-scrolling: touch;
 }
 
 .katex-display > .katex {
@@ -334,10 +336,41 @@ html, body {
   table-layout: fixed;
 }
 
-/* CBT Simple Table Standards (Matching cbt_demo.html) */
+/* CBT & Question Bank Rendered Content: Zero Viewport Overflow */
 .cbt-rendered-content {
-  overflow-wrap: break-word;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
   word-break: break-word;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Allow long inline LaTeX equations to wrap cleanly between operators inside cards */
+.cbt-rendered-content .katex {
+  display: inline;
+  white-space: normal !important;
+  max-width: 100%;
+  line-height: 1.5;
+}
+
+.cbt-rendered-content .katex .katex-html {
+  white-space: normal;
+}
+
+.cbt-rendered-content .katex .base {
+  display: inline-block;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.cbt-rendered-content .katex-display .katex {
+  display: inline-block;
+  white-space: nowrap !important;
+}
+
+.cbt-rendered-content .katex-display .katex .katex-html {
+  white-space: nowrap;
 }
 
 .cbt-rendered-content table,

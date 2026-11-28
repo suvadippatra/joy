@@ -33,7 +33,7 @@ import {
   gradeQuestionBankAttempt,
 } from '../utils/questionBankScoring';
 import { ActiveExamSession } from '../types/questionBank';
-import { MathText, QuestionDiagram } from '../components/questionBank/MathAndDiagramRenderer';
+import { MathText, QuestionDiagram, ZoomableImage } from '../components/questionBank/MathAndDiagramRenderer';
 import { AttemptPrintSheet } from '../components/questionBank/AttemptPrintSheet';
 
 type ReviewFilter = 'all' | GradedOutcome;
@@ -503,7 +503,7 @@ export default function QuestionBankAttemptView() {
                 return (
                   <article
                     key={item.questionId}
-                    className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3.5"
+                    className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-5 space-y-3.5 overflow-hidden"
                   >
                     {/* Header Metadata */}
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800 text-xs">
@@ -518,8 +518,8 @@ export default function QuestionBankAttemptView() {
                         <span>
                           {q.field} / {q.subField}
                         </span>
-                        <span>&middot;</span>
-                        <span className="font-mono text-[11px]">{q.uniqueId}</span>
+                        <span className="hidden sm:inline">&middot;</span>
+                        <span className="hidden sm:inline font-mono text-[11px]">{q.uniqueId}</span>
                       </div>
 
                       <div className="flex items-center gap-3 tabular-nums font-semibold">
@@ -551,15 +551,15 @@ export default function QuestionBankAttemptView() {
                     {(() => {
                       const hasDiagram = Boolean(q.diagramSvg || q.diagramImageUrl);
                       return (
-                        <div className={hasDiagram ? 'flex flex-col md:flex-row gap-4 items-start' : 'space-y-3'}>
-                          <div className={hasDiagram ? 'flex-1 min-w-0 space-y-3 w-full' : 'space-y-3'}>
-                            <div className="text-sm sm:text-[15px] text-slate-800 dark:text-slate-100 leading-relaxed">
+                        <div className={hasDiagram ? 'flex flex-col md:flex-row gap-4 items-start min-w-0' : 'space-y-3 min-w-0'}>
+                          <div className={hasDiagram ? 'flex-1 min-w-0 space-y-3 w-full overflow-hidden' : 'space-y-3 min-w-0 overflow-hidden'}>
+                            <div className="text-sm sm:text-[15px] text-slate-800 dark:text-slate-100 leading-relaxed min-w-0 overflow-x-auto">
                               <MathText text={q.questionText} />
                             </div>
 
                             {q.type === 'MCQ' && q.options.length > 0 && (
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                {q.options.map((opt) => {
+                                {q.options.map((opt, optIdx) => {
                                   const accepted =
                                     q.acceptedKeys && q.acceptedKeys.length > 0
                                       ? q.acceptedKeys
@@ -580,18 +580,17 @@ export default function QuestionBankAttemptView() {
                                   }
                                   return (
                                     <div
-                                      key={opt.label}
-                                      className={`rounded-xl border px-3 py-2 text-sm flex items-start gap-2 ${cls}`}
+                                      key={`${opt.label}-${optIdx}`}
+                                      className={`rounded-xl border px-3 py-2 text-xs sm:text-sm flex items-start gap-2 min-w-0 overflow-hidden ${cls}`}
                                     >
                                       <span className="font-bold uppercase shrink-0">({opt.label})</span>
-                                      <div className="min-w-0 flex-1 space-y-1.5">
+                                      <div className="min-w-0 flex-1 space-y-1.5 overflow-x-auto">
                                         {opt.text && <MathText text={opt.text} inline />}
                                         {opt.imageUrl && (
-                                          <img
+                                          <ZoomableImage
                                             src={opt.imageUrl}
                                             alt={`Option ${opt.label}`}
                                             className="max-w-full max-h-40 rounded-lg border border-slate-200 dark:border-slate-700 bg-white p-1 object-contain"
-                                            loading="lazy"
                                           />
                                         )}
                                       </div>
@@ -623,7 +622,7 @@ export default function QuestionBankAttemptView() {
                     })()}
 
                     {/* Answer Summary & Full Solution */}
-                    <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 p-4 space-y-2">
+                    <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 p-3.5 sm:p-4 space-y-2 overflow-hidden min-w-0">
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                         <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                           Answer Key: {q.answerKeyRaw || q.answerKey}
@@ -637,7 +636,7 @@ export default function QuestionBankAttemptView() {
                       </div>
 
                       {q.solutionText && (
-                        <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed pt-1">
+                        <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed pt-1 min-w-0 overflow-x-auto break-words">
                           <MathText text={q.solutionText} />
                         </div>
                       )}

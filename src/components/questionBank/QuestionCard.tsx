@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { memo, useState, useEffect } from 'react';
 import { ChevronDown, ChevronUp, CheckCircle2, Hash } from 'lucide-react';
 import { QuestionRecord } from '../../types/questionBank';
-import { MathText, QuestionDiagram } from './MathAndDiagramRenderer';
+import { MathText, QuestionDiagram, ZoomableImage } from './MathAndDiagramRenderer';
 
 interface QuestionCardProps {
   question: QuestionRecord;
@@ -13,7 +13,7 @@ interface QuestionCardProps {
 
 const INITIAL_VISIBLE_TAGS = 4;
 
-export function QuestionCard({
+export const QuestionCard = memo(function QuestionCard({
   question,
   indexNumber,
   forceExpanded = null,
@@ -22,6 +22,7 @@ export function QuestionCard({
 }: QuestionCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [showAllTags, setShowAllTags] = useState(false);
+  const [mobileTagsOpen, setMobileTagsOpen] = useState(false);
 
   useEffect(() => {
     if (forceExpanded !== null) {
@@ -36,9 +37,9 @@ export function QuestionCard({
   const hiddenTagCount = Math.max(0, question.tags.length - INITIAL_VISIBLE_TAGS);
 
   return (
-    <article className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 transition-colors">
+    <article className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 sm:p-4 transition-colors overflow-hidden">
       {/* Compact Unboxed Metadata Header */}
-      <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-0.5 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 pb-2.5 border-b border-slate-100 dark:border-slate-800/80">
+      <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 pb-2 border-b border-slate-100 dark:border-slate-800/80 min-w-0">
         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
           {indexNumber !== undefined && (
             <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
@@ -48,15 +49,17 @@ export function QuestionCard({
           <span className="font-semibold text-blue-700 dark:text-blue-400">{question.exam}</span>
           <span>&middot;</span>
           <span className="tabular-nums">{question.year}</span>
-          <span>&middot;</span>
-          <span className="truncate">{question.subField}</span>
+          <span className="hidden xs:inline sm:inline">&middot;</span>
+          <span className="hidden xs:inline sm:inline truncate max-w-[160px] sm:max-w-none">
+            {question.subField}
+          </span>
           <span>&middot;</span>
           <span className="font-medium text-slate-700 dark:text-slate-300">{question.type}</span>
-          <span>&middot;</span>
-          <span className="tabular-nums">{question.marksAllottedLabel}</span>
+          <span className="hidden sm:inline">&middot;</span>
+          <span className="hidden sm:inline tabular-nums">{question.marksAllottedLabel}</span>
         </div>
         <span
-          className="font-mono text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500 tabular-nums select-all shrink-0"
+          className="hidden sm:inline font-mono text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500 tabular-nums select-all shrink-0"
           title="Unique Question ID"
         >
           {question.uniqueId}
@@ -64,16 +67,16 @@ export function QuestionCard({
       </div>
 
       {/* Main Content + Side Utility Rail (Diagram, Answer Key Button, Hashtags) */}
-      <div className="mt-3 flex flex-col md:flex-row gap-4 items-start">
+      <div className="mt-2.5 sm:mt-3 flex flex-col md:flex-row gap-3 sm:gap-4 items-start min-w-0">
         {/* Left / Primary Column: Stem + MCQ Options or NAT Box */}
-        <div className="flex-1 min-w-0 w-full space-y-3">
-          <div className="text-sm sm:text-[15px] text-slate-800 dark:text-slate-100 leading-relaxed">
+        <div className="flex-1 min-w-0 w-full space-y-2.5 sm:space-y-3 overflow-hidden">
+          <div className="text-sm sm:text-[15px] text-slate-800 dark:text-slate-100 leading-relaxed min-w-0 overflow-x-auto">
             <MathText text={question.questionText} />
           </div>
 
           {question.type === 'MCQ' && question.options.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {question.options.map((opt) => {
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
+              {question.options.map((opt, optIdx) => {
                 const accepted =
                   question.acceptedKeys && question.acceptedKeys.length > 0
                     ? question.acceptedKeys
@@ -83,8 +86,8 @@ export function QuestionCard({
                   accepted.some((k) => k.toLowerCase() === opt.label.toLowerCase());
                 return (
                   <div
-                    key={opt.label}
-                    className={`rounded-xl border px-3 py-2 text-xs sm:text-sm flex items-start gap-2 transition-colors ${
+                    key={`${opt.label}-${optIdx}`}
+                    className={`rounded-xl border px-2.5 sm:px-3 py-2 text-xs sm:text-sm flex items-start gap-2 transition-colors min-w-0 overflow-hidden ${
                       isCorrectOpt
                         ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 dark:border-emerald-600 text-slate-900 dark:text-slate-100'
                         : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-slate-700 dark:text-slate-200'
@@ -99,14 +102,13 @@ export function QuestionCard({
                     >
                       ({opt.label})
                     </span>
-                    <div className="min-w-0 flex-1 space-y-1.5 leading-relaxed">
+                    <div className="min-w-0 flex-1 space-y-1.5 leading-relaxed overflow-x-auto">
                       {opt.text && <MathText text={opt.text} inline />}
                       {opt.imageUrl && (
-                        <img
+                        <ZoomableImage
                           src={opt.imageUrl}
                           alt={`Option ${opt.label}`}
                           className="max-w-full max-h-40 rounded-lg border border-slate-200 dark:border-slate-700 bg-white p-1 object-contain"
-                          loading="lazy"
                         />
                       )}
                     </div>
@@ -125,11 +127,11 @@ export function QuestionCard({
           )}
         </div>
 
-        {/* Right Side Column: Diagram (without description) + Answer Button + Compact Tags */}
+        {/* Right Side Column (Desktop) / Compact Action Strip (Mobile) */}
         <aside
           className={`w-full ${
             hasDiagram ? 'md:w-56 lg:w-64' : 'md:w-48 lg:w-52'
-          } shrink-0 md:border-l md:border-slate-100 dark:md:border-slate-800 md:pl-3.5 flex flex-col gap-2.5`}
+          } shrink-0 md:border-l md:border-slate-100 dark:md:border-slate-800 md:pl-3.5 flex flex-col gap-2`}
         >
           {hasDiagram && (
             <QuestionDiagram
@@ -140,29 +142,49 @@ export function QuestionCard({
             />
           )}
 
-          <button
-            type="button"
-            onClick={() => setExpanded((prev) => !prev)}
-            className={`w-full inline-flex items-center justify-between gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${
-              expanded
-                ? 'border-emerald-500/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
-                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-blue-400 hover:text-blue-700 dark:hover:text-blue-300'
-            }`}
-          >
-            <span>
-              {expanded
-                ? `Key: ${question.answerKeyRaw || question.answerKey}`
-                : 'Answer & Solution'}
-            </span>
-            {expanded ? (
-              <ChevronUp className="w-3.5 h-3.5 shrink-0" />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5 shrink-0" />
-            )}
-          </button>
+          {/* Answer Button + Mobile Collapsible Tags Toggle */}
+          <div className="flex items-center gap-2 md:block">
+            <button
+              type="button"
+              onClick={() => setExpanded((prev) => !prev)}
+              className={`flex-1 md:w-full inline-flex items-center justify-between gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors min-w-0 ${
+                expanded
+                  ? 'border-emerald-500/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
+                  : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-blue-400 hover:text-blue-700 dark:hover:text-blue-300'
+              }`}
+            >
+              <span className="truncate">
+                {expanded
+                  ? `Key: ${question.answerKeyRaw || question.answerKey}`
+                  : 'Answer & Solution'}
+              </span>
+              {expanded ? (
+                <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+              )}
+            </button>
 
+            {question.tags.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setMobileTagsOpen((v) => !v)}
+                className={`md:hidden inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold border shrink-0 transition-colors tabular-nums ${
+                  mobileTagsOpen
+                    ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300'
+                }`}
+                aria-label="Toggle question tags"
+              >
+                <Hash className="w-3 h-3" />
+                <span>{question.tags.length}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Tags: always visible on md+, toggled via #N button on mobile */}
           {question.tags.length > 0 && (
-            <div className="flex flex-wrap gap-1">
+            <div className={`${mobileTagsOpen ? 'flex' : 'hidden'} md:flex flex-wrap gap-1`}>
               {visibleTags.map((tag) => {
                 const isActive = activeTag?.toLowerCase() === tag.toLowerCase();
                 return (
@@ -195,14 +217,19 @@ export function QuestionCard({
         </aside>
       </div>
 
-      {/* Expandable Detailed Solution */}
+      {/* Expandable Detailed Solution — Overflow Hardened */}
       {expanded && (
-        <div className="mt-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 p-3.5 space-y-1.5">
-          <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-            Answer Key: {question.answerKeyRaw || question.answerKey}
+        <div className="mt-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 p-3 sm:p-3.5 space-y-1.5 overflow-hidden min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+              Answer Key: {question.answerKeyRaw || question.answerKey}
+            </span>
+            <span className="sm:hidden font-mono text-[10px] text-slate-400 dark:text-slate-500 select-all">
+              {question.uniqueId}
+            </span>
           </div>
           {question.solutionText && (
-            <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+            <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed min-w-0 overflow-x-auto break-words">
               <MathText text={question.solutionText} />
             </div>
           )}
@@ -210,4 +237,4 @@ export function QuestionCard({
       )}
     </article>
   );
-}
+});

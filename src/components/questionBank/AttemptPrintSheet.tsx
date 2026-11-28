@@ -2,6 +2,7 @@ import { format } from 'date-fns';
 import { QuestionBankAttempt } from '../../types/questionBank';
 import { formatDurationSeconds, GradedQuestionResult } from '../../utils/questionBankScoring';
 import { MathText } from './MathAndDiagramRenderer';
+import { sanitizeSvgMarkup } from '../../utils/svgSanitizer';
 
 interface AttemptPrintSheetProps {
   attempt: QuestionBankAttempt;
@@ -83,8 +84,8 @@ export function AttemptPrintSheet({
 
                   {q.type === 'MCQ' && q.options.length > 0 && (
                     <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12px]">
-                      {q.options.map((opt) => (
-                        <div key={opt.label} className="flex items-start gap-1.5">
+                      {q.options.map((opt, optIdx) => (
+                        <div key={`${opt.label}-${optIdx}`} className="flex items-start gap-1.5">
                           <span className="font-semibold">({opt.label})</span>
                           <div className="min-w-0 flex-1 space-y-1">
                             {opt.text && <MathText text={opt.text} inline />}
@@ -108,7 +109,9 @@ export function AttemptPrintSheet({
                       <div
                         className="qb-svg-container w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-40"
                         aria-label={q.diagramDescription || 'Question figure'}
-                        dangerouslySetInnerHTML={{ __html: q.diagramSvg }}
+                        dangerouslySetInnerHTML={{
+                          __html: sanitizeSvgMarkup(q.diagramSvg) || '',
+                        }}
                       />
                     ) : q.diagramImageUrl ? (
                       <img

@@ -49,8 +49,8 @@ export function CustomTestBuilderTab({ bank, initialPreset }: CustomTestBuilderT
     initialPreset?.subFieldCodes || []
   );
   const [selectedTags, setSelectedTags] = useState<string[]>(initialPreset?.tags || []);
-  const [selectedExams, setSelectedExams] = useState<string[]>([]);
-  const [selectedYears, setSelectedYears] = useState<number[]>([]);
+  const [selectedExams, setSelectedExams] = useState<string[]>(initialPreset?.exams || []);
+  const [selectedYears, setSelectedYears] = useState<number[]>(initialPreset?.years || []);
   const [questionType, setQuestionType] = useState<'ALL' | QuestionType>('ALL');
 
   const [requestedCountInput, setRequestedCountInput] = useState<string>('20');
@@ -77,12 +77,14 @@ export function CustomTestBuilderTab({ bank, initialPreset }: CustomTestBuilderT
   const parsedDuration = parseInt(durationMinutesInput, 10);
   const durationMinutes = Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : 30;
 
-  // Apply incoming preset from Explorer when changed
+  // Apply incoming preset from Explorer or PYQs page when changed
   useEffect(() => {
     if (!initialPreset) return;
     setSelectedFields(initialPreset.fields || []);
     setSelectedSubFieldCodes(initialPreset.subFieldCodes || []);
     setSelectedTags(initialPreset.tags || []);
+    setSelectedExams(initialPreset.exams || []);
+    setSelectedYears(initialPreset.years || []);
   }, [initialPreset]);
 
   // Available sub-fields scoped to selected fields (or all populated sub-fields)

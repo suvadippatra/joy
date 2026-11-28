@@ -6,6 +6,7 @@ import ReportsView from '../pages/ReportsView';
 import RecentTestsView from '../pages/RecentTestsView';
 import Settings from '../pages/Settings';
 import QuestionBankPortal from '../pages/QuestionBankPortal';
+import QuestionBankPyqPage from '../pages/QuestionBankPyqPage';
 import QuestionBankCustomTestPage from '../pages/QuestionBankCustomTestPage';
 import QuestionBankHistoryPage from '../pages/QuestionBankHistoryPage';
 import QuestionBankExam from '../pages/QuestionBankExam';
@@ -44,6 +45,7 @@ export function AnimatedRoutes() {
         {/* Question Bank Independent Pages & Hierarchical Sub-Pages */}
         <Route path="/bank/:portalId" element={<PageTransition key={location.pathname}><QuestionBankPortal /></PageTransition>} />
         <Route path="/bank/:portalId/all" element={<PageTransition key={location.pathname}><QuestionBankPortal viewAll /></PageTransition>} />
+        <Route path="/bank/:portalId/pyqs" element={<PageTransition key={location.pathname}><QuestionBankPyqPage /></PageTransition>} />
         <Route path="/bank/:portalId/field/:fieldName" element={<PageTransition key={location.pathname}><QuestionBankPortal /></PageTransition>} />
         <Route path="/bank/:portalId/field/:fieldName/all" element={<PageTransition key={location.pathname}><QuestionBankPortal viewAll /></PageTransition>} />
         <Route path="/bank/:portalId/field/:fieldName/:subCode" element={<PageTransition key={location.pathname}><QuestionBankPortal /></PageTransition>} />

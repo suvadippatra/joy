@@ -370,22 +370,29 @@ export default function Home() {
                 <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                   <Link
                     to={`/bank/${bank.portal.id}`}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition-colors"
                   >
                     <span>Open Portal</span>
                     <ArrowRight size={15} />
                   </Link>
                   <Link
+                    to={`/bank/${bank.portal.id}/pyqs`}
+                    state={{ from: '/' }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 hover:border-indigo-400 text-indigo-700 dark:text-indigo-300 text-xs sm:text-sm font-semibold transition-colors"
+                  >
+                    <span>Exam PYQs</span>
+                  </Link>
+                  <Link
                     to={`/bank/${bank.portal.id}/custom-test`}
                     state={{ from: '/' }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-blue-400 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-blue-400 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors"
                   >
-                    <span>Create Custom Test</span>
+                    <span>Custom Test</span>
                   </Link>
                   <Link
                     to={`/bank/${bank.portal.id}/history`}
                     state={{ from: '/' }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
                   >
                     <span>History</span>
                   </Link>

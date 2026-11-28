@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { useParams, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
-import { SlidersHorizontal, History } from 'lucide-react';
+import { SlidersHorizontal, History, Award } from 'lucide-react';
 import Header from '../components/Header';
 import { useQuestionBank } from '../hooks/useQuestionBank';
 import { useQuestionBankHistory } from '../hooks/useQuestionBankHistory';
@@ -132,8 +132,8 @@ export default function QuestionBankPortal({ viewAll = false }: QuestionBankPort
       <Header title={headerTitle} showBack onBack={handleHeaderBack} />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 py-4 space-y-4">
-        {/* Independent Action Buttons + Compact Bank Stats (No Tab Bar) */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+        {/* Mobile-Optimized Stats + Independent Icon-Label Action Buttons (PYQs, Custom Test, History) */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 tabular-nums">
             <span>
               <strong className="text-slate-900 dark:text-slate-100">
@@ -155,13 +155,26 @@ export default function QuestionBankPortal({ viewAll = false }: QuestionBankPort
               </strong>{' '}
               Sub-Fields
             </span>
-            <span>&middot;</span>
-            <span>
+            <span className="hidden sm:inline">&middot;</span>
+            <span className="hidden sm:inline">
               {bank.stats.mcqCount} MCQ / {bank.stats.natCount} NAT
             </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                navigate(`/bank/${bank.portal.id}/pyqs`, {
+                  state: { from: location.pathname + location.search },
+                })
+              }
+              className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/70 dark:bg-indigo-950/40 hover:border-indigo-400 text-indigo-700 dark:text-indigo-300 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
+            >
+              <Award className="w-3.5 h-3.5 shrink-0" />
+              <span>PYQs</span>
+            </button>
+
             <button
               type="button"
               onClick={() =>
@@ -169,10 +182,11 @@ export default function QuestionBankPortal({ viewAll = false }: QuestionBankPort
                   state: { from: location.pathname + location.search },
                 })
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors shadow-xs"
+              className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors shadow-xs"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Custom Test</span>
+              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">Test</span>
+              <span className="hidden sm:inline">Custom Test</span>
             </button>
 
             <button
@@ -182,9 +196,9 @@ export default function QuestionBankPortal({ viewAll = false }: QuestionBankPort
                   state: { from: location.pathname + location.search },
                 })
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-blue-400 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-blue-400 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
             >
-              <History className="w-3.5 h-3.5" />
+              <History className="w-3.5 h-3.5 shrink-0" />
               <span>
                 History{attempts.length > 0 ? ` (${attempts.length})` : ''}
               </span>

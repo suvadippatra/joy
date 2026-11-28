@@ -10,8 +10,8 @@ import {
   QuestionType,
   SubFieldNode,
 } from '../types/questionBank';
-import { sanitizeSvgMarkup } from './svgSanitizer';
 import {
+  normalizeMediaSource,
   resolveOptionImage,
   resolveQuestionDiagramImage,
 } from '../data/questionBank/media';
@@ -290,13 +290,27 @@ function parseQuestionAndOptions(
         label,
         explicitRef || optionImageOverrides[label]
       );
-      options.push({
-        label,
-        text: cleanText,
-        ...(resolvedImage ? { imageUrl: resolvedImage } : {}),
-      });
+
+      // Deduplicate option labels (e.g. when a sheet lists descriptive options AND stub labels like "Diagram 1" / "A")
+      const existingIdx = options.findIndex((o) => o.label === label);
+      if (existingIdx !== -1) {
+        const existing = options[existingIdx];
+        const isStub = /^(?:[a-d1-4]|diagram\s*[1-4]|option\s*[a-d1-4])$/i.test(cleanText);
+        if (!isStub && cleanText.length > existing.text.length) {
+          existing.text = cleanText;
+        }
+        if (resolvedImage && !existing.imageUrl) {
+          existing.imageUrl = resolvedImage;
+        }
+      } else {
+        options.push({
+          label,
+          text: cleanText,
+          ...(resolvedImage ? { imageUrl: resolvedImage } : {}),
+        });
+      }
     } else if (options.length > 0) {
-      // Continuation line of the previous option (stop if it's an embedded note header)
+      // Continuation line of the previous option
       const { cleanText, explicitRef } = extractInlineOptionImage(line);
       const last = options[options.length - 1];
       if (cleanText) {
@@ -409,7 +423,7 @@ export function parseRawQuestionSheet(
     const optionImageOverrides = extractOptionImageLines(body);
 
     const questionMatch = body.match(
-      /^Question:\s*\n([\s\S]*?)(?=\n(?:Option Image\s|Diagram Description:|Diagram SVG:|Diagram Image:|Detailed Solution Description:)|(?![\s\S]))/im
+      /^Question:\s*\n([\s\S]*?)(?=\n(?:Option Image\s|Diagram Description:|Diagram SVG:|Diagram Image:|Diagram Base64:|Diagram GIF:|Detailed Solution Description:)|(?![\s\S]))/im
     );
     const questionBlock = questionMatch ? questionMatch[1].trim() : '';
     const { questionText, options } = parseQuestionAndOptions(
@@ -423,18 +437,32 @@ export function parseRawQuestionSheet(
     );
 
     const diagramDescMatch = body.match(
-      /^Diagram Description:\s*([\s\S]*?)(?=\n(?:Option Image\s|Diagram SVG:|Diagram Image:|Detailed Solution Description:)|(?![\s\S]))/im
+      /^Diagram Description:\s*([\s\S]*?)(?=\n(?:Option Image\s|Diagram SVG:|Diagram Image:|Diagram Base64:|Diagram GIF:|Detailed Solution Description:)|(?![\s\S]))/im
     );
     const diagramDescription = diagramDescMatch ? diagramDescMatch[1].trim() : undefined;
 
     const diagramSvgMatch = body.match(
-      /^Diagram SVG:\s*\n?([\s\S]*?)(?=\n(?:Option Image\s|Diagram Image:|Detailed Solution Description:)|(?![\s\S]))/im
+      /^Diagram SVG:\s*\n?([\s\S]*?)(?=\n(?:Option Image\s|Diagram Image:|Diagram Base64:|Diagram GIF:|Detailed Solution Description:)|(?![\s\S]))/im
     );
     const rawDiagramSvg = diagramSvgMatch ? diagramSvgMatch[1].trim() : undefined;
-    const diagramSvg = rawDiagramSvg ? sanitizeSvgMarkup(rawDiagramSvg) : undefined;
 
-    const diagramImgMatch = body.match(/^Diagram Image:\s*(.+)$/im);
-    const explicitDiagramImg = diagramImgMatch ? diagramImgMatch[1].trim() : undefined;
+    // Support Base64 PNG/JPEG/WebP/GIF in Diagram Image / Diagram Base64 / Diagram GIF (single or multi-line)
+    // AND also gracefully detect if user pasted Base64 image/GIF directly inside Diagram SVG:
+    const diagramImgMatch = body.match(
+      /^Diagram\s+(?:Image|Base64|GIF):\s*\n?([\s\S]*?)(?=\n(?:Option Image\s|Diagram SVG:|Detailed Solution Description:)|(?![\s\S]))/im
+    );
+    let explicitDiagramImg = diagramImgMatch ? diagramImgMatch[1].trim() : undefined;
+
+    let diagramSvg: string | undefined;
+    if (rawDiagramSvg) {
+      if (/(?:<svg|&lt;svg)/i.test(rawDiagramSvg)) {
+        // Keep raw SVG here; sanitized lazily & cached on first render inside QuestionDiagram
+        diagramSvg = rawDiagramSvg;
+      } else if (!explicitDiagramImg && normalizeMediaSource(rawDiagramSvg)) {
+        explicitDiagramImg = rawDiagramSvg;
+      }
+    }
+
     const diagramImageUrl = resolveQuestionDiagramImage(portal.id, uniqueId, explicitDiagramImg);
 
     const solutionMatch = body.match(

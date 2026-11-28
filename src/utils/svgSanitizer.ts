@@ -98,14 +98,20 @@ export function escapeHtml(input: string): string {
     .replace(/'/g, '&#39;');
 }
 
+const svgSanitizeCache = new Map<string, string>();
+const MAX_SVG_CACHE = 400;
+
 /**
  * Sanitizes an SVG string via DOMParser using a strict tag and attribute allowlist.
- * Strips scripts, event handlers, foreignObject, and unsafe URLs.
+ * Results are cached by input string so repeated renders cost 0ms.
  */
 export function sanitizeSvgMarkup(rawSvg: string): string | undefined {
   if (!rawSvg || !rawSvg.trim()) return undefined;
-  let decoded = decodeHtmlEntities(rawSvg.trim());
-  // Handle double-encoded entities inside SVG text nodes like &amp;gt;
+  const trimmed = rawSvg.trim();
+  const cached = svgSanitizeCache.get(trimmed);
+  if (cached !== undefined) return cached;
+
+  let decoded = decodeHtmlEntities(trimmed);
   if (decoded.includes('&lt;svg')) {
     decoded = decodeHtmlEntities(decoded);
   }
@@ -121,18 +127,28 @@ export function sanitizeSvgMarkup(rawSvg: string): string | undefined {
     const parser = new DOMParser();
     const doc = parser.parseFromString(svgMatch[0], 'image/svg+xml');
     const parseError = doc.querySelector('parsererror');
+    let result: string | undefined;
     if (parseError) {
-      // Fallback to HTML parser for minor XML entity quirks in SVG text labels
       const htmlDoc = parser.parseFromString(svgMatch[0], 'text/html');
       const htmlSvg = htmlDoc.querySelector('svg');
       if (!htmlSvg) return undefined;
       sanitizeNodeTree(htmlSvg);
-      return htmlSvg.outerHTML;
+      result = htmlSvg.outerHTML;
+    } else {
+      const svgEl = doc.documentElement;
+      if (!svgEl || svgEl.tagName.toLowerCase() !== 'svg') return undefined;
+      sanitizeNodeTree(svgEl);
+      result = new XMLSerializer().serializeToString(svgEl);
     }
-    const svgEl = doc.documentElement;
-    if (!svgEl || svgEl.tagName.toLowerCase() !== 'svg') return undefined;
-    sanitizeNodeTree(svgEl);
-    return new XMLSerializer().serializeToString(svgEl);
+
+    if (result) {
+      if (svgSanitizeCache.size >= MAX_SVG_CACHE) {
+        const firstKey = svgSanitizeCache.keys().next().value;
+        if (firstKey !== undefined) svgSanitizeCache.delete(firstKey);
+      }
+      svgSanitizeCache.set(trimmed, result);
+    }
+    return result;
   } catch {
     return undefined;
   }
@@ -167,14 +183,18 @@ function sanitizeElementAttributes(el: Element): void {
   }
 }
 
+const katexRenderCache = new Map<string, string>();
+const MAX_KATEX_CACHE = 3000;
+
 /**
  * Renders mixed plain text + LaTeX math ($...$, $$...$$, \(...\), \[...\]) into safe HTML
- * using the bundled offline KaTeX library (zero CDN dependencies).
+ * using the bundled offline KaTeX library (zero CDN dependencies) with LRU memoization.
  */
 export function renderTextWithKatex(input: string): string {
   if (!input) return '';
+  const cached = katexRenderCache.get(input);
+  if (cached !== undefined) return cached;
 
-  // Tokenize display math ($$...$$, \[...\]) and inline math ($...$, \(...\))
   const tokenRegex = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?:\\\$|[^$\n])+?\$)/g;
   let result = '';
   let lastIndex = 0;
@@ -221,6 +241,12 @@ export function renderTextWithKatex(input: string): string {
   if (lastIndex < input.length) {
     result += escapeHtml(input.slice(lastIndex)).replace(/\n/g, '<br />');
   }
+
+  if (katexRenderCache.size >= MAX_KATEX_CACHE) {
+    const firstKey = katexRenderCache.keys().next().value;
+    if (firstKey !== undefined) katexRenderCache.delete(firstKey);
+  }
+  katexRenderCache.set(input, result);
 
   return result;
 }
