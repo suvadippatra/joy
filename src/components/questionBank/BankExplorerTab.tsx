@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { ParsedPortalBank, QuestionType } from '../../types/questionBank';
+import { getMatchingQuestionIdSet } from '../../utils/questionBankSearch';
 import { QuestionCard } from './QuestionCard';
 
 export interface ExplorerTestPreset {
@@ -130,6 +131,11 @@ export function BankExplorerTab({
     selectedYear !== 'ALL' ||
     selectedType !== 'ALL';
 
+  const searchMatchIds = useMemo(
+    () => getMatchingQuestionIdSet(bank.searchIndex, trimmedSearch),
+    [bank.searchIndex, trimmedSearch]
+  );
+
   const scopedQuestions = useMemo(() => {
     return bank.questions.filter((q) => {
       if (selectedField && q.field !== selectedField.name) return false;
@@ -140,11 +146,7 @@ export function BankExplorerTab({
       if (selectedExam !== 'ALL' && q.exam !== selectedExam) return false;
       if (selectedYear !== 'ALL' && String(q.year) !== selectedYear) return false;
       if (selectedType !== 'ALL' && q.type !== selectedType) return false;
-      if (trimmedSearch) {
-        const optText = q.options.map((o) => o.text).join(' ');
-        const hay = `${q.uniqueId} ${q.questionText} ${optText} ${q.exam} ${q.year} ${q.field} ${q.subField} ${q.tags.join(' ')}`.toLowerCase();
-        if (!hay.includes(trimmedSearch)) return false;
-      }
+      if (searchMatchIds && !searchMatchIds.has(q.uniqueId)) return false;
       return true;
     });
   }, [
@@ -155,7 +157,7 @@ export function BankExplorerTab({
     selectedExam,
     selectedYear,
     selectedType,
-    trimmedSearch,
+    searchMatchIds,
   ]);
 
   // Reset progressive batch size whenever scope or filters change

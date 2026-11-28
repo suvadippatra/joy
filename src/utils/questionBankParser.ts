@@ -8,6 +8,7 @@ import {
   QuestionOption,
   QuestionRecord,
   QuestionType,
+  SheetSource,
   SubFieldNode,
 } from '../types/questionBank';
 import {
@@ -15,9 +16,92 @@ import {
   resolveOptionImage,
   resolveQuestionDiagramImage,
 } from '../data/questionBank/media';
+import { buildQuestionSearchIndex } from './questionBankSearch';
+import { CustomQuestionMediaMap } from './questionBankStorage';
 
 const LETTER_TO_NUM: Record<string, string> = { a: '1', b: '2', c: '3', d: '4' };
 const NUM_TO_LETTER: Record<string, string> = { '1': 'a', '2': 'b', '3': 'c', '4': 'd' };
+
+const EXAM_CODE_MAP: Record<string, string> = {
+  TIFR: 'TIFR',
+  CSIR: 'CSIR NET',
+  NET: 'CSIR NET',
+  CSIRNET: 'CSIR NET',
+  GATE: 'GATE',
+  JEST: 'JEST',
+  JAM: 'IIT JAM',
+  IITJAM: 'IIT JAM',
+  BARC: 'BARC',
+  DEMO: 'Demo question',
+};
+
+const FIELD_CODE_MAP: Record<string, string> = {
+  MP: 'Mathematical Physics',
+  CM: 'Classical Mechanics',
+  QM: 'Quantum Mechanics',
+  EM: 'Electromagnetism',
+  ED: 'Electromagnetism',
+  SM: 'Statistical Mechanics',
+  TM: 'Thermodynamics & Statistical Physics',
+  TH: 'Thermodynamics & Statistical Physics',
+  NP: 'Nuclear & Particle Physics',
+  SS: 'Condensed Matter Physics',
+  CMT: 'Condensed Matter Physics',
+  AT: 'Atomic & Molecular Physics',
+  AM: 'Atomic & Molecular Physics',
+  EL: 'Electronics',
+  OP: 'Optics & Photonics',
+  GA: 'General Aptitude',
+  PH: 'General Physics',
+};
+
+const FIELD_KEYWORD_RULES: Array<{ field: string; code: string; rx: RegExp }> = [
+  {
+    field: 'Quantum Mechanics',
+    code: 'QM',
+    rx: /\b(?:schr[oö]dinger|wave\s*function|hilbert\s*space|commutator|eigenstate|perturbation|wkb|variational|1d\s*box|infinite\s*well|harmonic\s*oscillator\s*ladder|pauli\s*matri|spin-1\/2|clebsch|bra-ket|heisenberg\s*uncertainty|hydrogen\s*atom|tunneling|dirac\s*equation)\b/i,
+  },
+  {
+    field: 'Electromagnetism',
+    code: 'EM',
+    rx: /\b(?:maxwell|poynting|biot-savart|ampere|gauss['’]s?\s*law|faraday|waveguide|electromagnetic\s*wave|dielectric|magnetic\s*dipole|vector\s*potential|lorentz\s*force|multipole|electrostatic|magnetostatic|brewing|brewster|fresnel)\b/i,
+  },
+  {
+    field: 'Statistical Mechanics',
+    code: 'SM',
+    rx: /\b(?:partition\s*function|boltzmann|fermi-dirac|bose-einstein|canonical\s*ensemble|grand\s*canonical|ising\s*model|chemical\s*potential|entropy|carnot|helmholtz|gibbs\s*free\s*energy|maxwell\s*relation|blackbody|planck\s*distribution|specific\s*heat\s*of\s*gas)\b/i,
+  },
+  {
+    field: 'Condensed Matter Physics',
+    code: 'SS',
+    rx: /\b(?:brillouin\s*zone|bloch|phonon|superconduct|reciprocal\s*lattice|bragg|crystal\s*structure|band\s*gap|hall\s*effect|debye\s*temperature|fermi\s*surface|fcc|bcc|miller\s*indices|x-ray\s*diffraction)\b/i,
+  },
+  {
+    field: 'Nuclear & Particle Physics',
+    code: 'NP',
+    rx: /\b(?:q-value|isospin|quark|lepton|baryon|meson|strangeness|shell\s*model|liquid\s*drop|semi-empirical|beta\s*decay|alpha\s*decay|feynman|parity\s*violation|cross\s*section|binding\s*energy\s*per\s*nucleon)\b/i,
+  },
+  {
+    field: 'Atomic & Molecular Physics',
+    code: 'AT',
+    rx: /\b(?:zeeman|stark\s*effect|raman\s*spectroscop|hyperfine|fine\s*structure|spin-orbit|ls\s*coupling|jj\s*coupling|rotational\s*spectr|vibrational\s*spectr|laser|einstein\s*a\s*and\s*b|franck-condon|term\s*symbol)\b/i,
+  },
+  {
+    field: 'Electronics',
+    code: 'EL',
+    rx: /\b(?:op-amp|operational\s*amplifier|transistor|bjt|mosfet|jfet|flip-flop|boolean|karnaugh|logic\s*gate|zener|rectifier|schmitt\s*trigger|555\s*timer|multiplexer|adc|dac)\b/i,
+  },
+  {
+    field: 'Classical Mechanics',
+    code: 'CM',
+    rx: /\b(?:lagrangian|hamiltonian|poisson\s*bracket|canonical\s*transformation|normal\s*mode|kepler|central\s*force|coriolis|moment\s*of\s*inertia|rigid\s*body|lorentz\s*transformation|special\s*relativity|four-vector|proper\s*time|drag\s*force|pendulum)\b/i,
+  },
+  {
+    field: 'Mathematical Physics',
+    code: 'MP',
+    rx: /\b(?:residue|contour\s*integral|cauchy-riemann|fourier\s*transform|fourier\s*series|laplace\s*transform|dirac\s*delta|gamma\s*function|beta\s*function|green['’]s?\s*function|legendre|bessel|hermite|eigenvalue|eigenvector|differential\s*equation|taylor\s*series|laurent\s*series|group\s*theory|tensor)\b/i,
+  },
+];
 
 /**
  * Decodes the scalable Unique ID format:
@@ -57,18 +141,72 @@ export function decodeUniqueId(rawId: string): DecodedUniqueId {
 }
 
 /**
- * Normalizes synonymous field names across sheets so related sub-fields group cleanly.
+ * Normalizes exam names cleanly across sheets so CSIR NET / TIFR / GATE / JEST / IIT JAM
+ * auto-categorize consistently into the Exam PYQ explorer.
  */
-function normalizeFieldName(rawField: string, fallbackCode: string): string {
-  const cleaned = rawField.trim();
-  if (!cleaned) return fallbackCode;
-  if (
-    /^general aptitude\s*\(geometry\)$/i.test(cleaned) ||
-    /^mathematical\s*&\s*spatial reasoning\s*\(geometry\)$/i.test(cleaned)
-  ) {
-    return 'General Aptitude';
+function normalizeExamName(rawExam: string, examCode: string): string {
+  const cleaned = rawExam.trim();
+  if (!cleaned) {
+    return EXAM_CODE_MAP[examCode.toUpperCase()] || examCode || 'General';
   }
+  if (/^csir[\s-]*net(?:\s+physics)?$/i.test(cleaned)) return 'CSIR NET';
+  if (/^tifr(?:\s*gs|\s+physics)?$/i.test(cleaned)) return 'TIFR';
+  if (/^gate(?:\s+physics|\s+ph)?$/i.test(cleaned)) return 'GATE';
+  if (/^jest(?:\s+physics)?$/i.test(cleaned)) return 'JEST';
+  if (/^(?:iit[\s-]*)?jam(?:\s+physics)?$/i.test(cleaned)) return 'IIT JAM';
+  if (/^demo(?:\s+question)?$/i.test(cleaned)) return 'Demo question';
   return cleaned;
+}
+
+/**
+ * Auto-categorizes a question's Physics Field using explicit `Field:` header first,
+ * then Unique ID field code (`MP`, `CM`, `QM`, `EM`, `SM`, etc.), and finally
+ * deterministic keyword/tag inference if the field line is missing or generic.
+ */
+function normalizeFieldName(
+  rawField: string,
+  fallbackCode: string,
+  tags: string[],
+  questionText: string
+): { field: string; fieldCode: string } {
+  const cleaned = rawField.trim();
+  const upperCode = fallbackCode.toUpperCase();
+
+  if (cleaned) {
+    if (
+      /^general aptitude\s*\(geometry\)$/i.test(cleaned) ||
+      /^mathematical\s*&\s*spatial reasoning\s*\(geometry\)$/i.test(cleaned)
+    ) {
+      return { field: 'General Aptitude', fieldCode: upperCode || 'GA' };
+    }
+    if (/^electrodynamics$|^electromagnetism\s*&\s*optics$/i.test(cleaned)) {
+      return { field: 'Electromagnetism', fieldCode: upperCode || 'EM' };
+    }
+    if (/^solid\s*state\s*physics$/i.test(cleaned)) {
+      return { field: 'Condensed Matter Physics', fieldCode: upperCode || 'SS' };
+    }
+    // If rawField is just a 2-3 char code like "QM" or "EM", expand it
+    const expanded = FIELD_CODE_MAP[cleaned.toUpperCase()];
+    if (expanded) {
+      return { field: expanded, fieldCode: cleaned.toUpperCase() };
+    }
+    return { field: cleaned, fieldCode: upperCode || 'GN' };
+  }
+
+  // Try Unique ID field code map
+  if (FIELD_CODE_MAP[upperCode]) {
+    return { field: FIELD_CODE_MAP[upperCode], fieldCode: upperCode };
+  }
+
+  // Deterministic keyword auto-categorizer fallback on tags + stem
+  const probe = `${tags.join(' ')} ${questionText}`;
+  for (const rule of FIELD_KEYWORD_RULES) {
+    if (rule.rx.test(probe)) {
+      return { field: rule.field, fieldCode: upperCode && upperCode !== 'GN' ? upperCode : rule.code };
+    }
+  }
+
+  return { field: upperCode || 'General Physics', fieldCode: upperCode || 'GN' };
 }
 
 /**
@@ -216,13 +354,14 @@ function parseMarksNumber(marksRaw: string, fallbackTenths: number): number {
 }
 
 /**
- * Extracts explicit inline option image annotations such as:
+ * Extracts explicit inline option image/GIF annotations such as:
  *   Option Image (a): data:image/png;base64,...
+ *   Option GIF (b): data:image/gif;base64,...
  *   Option Image 1: media:MY_KEY
  */
 function extractOptionImageLines(body: string): Record<string, string> {
   const map: Record<string, string> = {};
-  const rx = /^Option\s+Image\s+\(?([a-dA-D1-4])\)?:\s*(.+)$/gim;
+  const rx = /^Option\s+(?:Image|Base64|GIF)\s+\(?([a-dA-D1-4])\)?:\s*(.+)$/gim;
   let match: RegExpExecArray | null;
   while ((match = rx.exec(body)) !== null) {
     map[match[1].toLowerCase()] = match[2].trim();
@@ -258,7 +397,8 @@ function parseQuestionAndOptions(
   type: QuestionType,
   exam: string,
   answerKeyRaw: string,
-  optionImageOverrides: Record<string, string>
+  optionImageOverrides: Record<string, string>,
+  customMediaMap?: CustomQuestionMediaMap
 ): { questionText: string; options: QuestionOption[] } {
   const lines = block.replace(/\r\n/g, '\n').split('\n');
   const stemLines: string[] = [];
@@ -268,11 +408,6 @@ function parseQuestionAndOptions(
     const line = rawLine.trim();
     if (!line) continue;
 
-    // Match:
-    //  - (a) Option text
-    //  - 1. Option text
-    //  - Option (a): Option text
-    //  - Option 1: Option text
     const parenOpt = line.match(/^[-*]?\s*\(([a-dA-D])\)\s+([\s\S]+)$/);
     const numOpt = !parenOpt ? line.match(/^[-*]?\s*([1-4])\.\s+([\s\S]+)$/) : null;
     const namedOpt =
@@ -288,10 +423,10 @@ function parseQuestionAndOptions(
         portalId,
         uniqueId,
         label,
-        explicitRef || optionImageOverrides[label]
+        explicitRef || optionImageOverrides[label],
+        customMediaMap
       );
 
-      // Deduplicate option labels (e.g. when a sheet lists descriptive options AND stub labels like "Diagram 1" / "A")
       const existingIdx = options.findIndex((o) => o.label === label);
       if (existingIdx !== -1) {
         const existing = options[existingIdx];
@@ -310,14 +445,19 @@ function parseQuestionAndOptions(
         });
       }
     } else if (options.length > 0) {
-      // Continuation line of the previous option
       const { cleanText, explicitRef } = extractInlineOptionImage(line);
       const last = options[options.length - 1];
       if (cleanText) {
         last.text = last.text ? `${last.text}\n${cleanText}` : cleanText;
       }
       if (explicitRef && !last.imageUrl) {
-        const resolved = resolveOptionImage(portalId, uniqueId, last.label, explicitRef);
+        const resolved = resolveOptionImage(
+          portalId,
+          uniqueId,
+          last.label,
+          explicitRef,
+          customMediaMap
+        );
         if (resolved) last.imageUrl = resolved;
       }
     } else {
@@ -325,11 +465,8 @@ function parseQuestionAndOptions(
     }
   }
 
-  // If an MCQ has inline graphical options with < 2 bulleted items, synthesize 4 selectable
-  // option choices so live exams & review remain 100% interactive (and pick up any base64 images).
   if (type === 'MCQ' && options.length < 2) {
     if (options.length === 1) {
-      // Move solitary matched line back into stem so nothing is lost
       stemLines.push(`(${options[0].label}) ${options[0].text}`);
       options.length = 0;
     }
@@ -341,7 +478,8 @@ function parseQuestionAndOptions(
         portalId,
         uniqueId,
         lbl,
-        optionImageOverrides[lbl]
+        optionImageOverrides[lbl],
+        customMediaMap
       );
       options.push({
         label: lbl,
@@ -358,14 +496,14 @@ function parseQuestionAndOptions(
 }
 
 /**
- * Parses a single raw data sheet string in the RECORD NNN or RECORD NNN/TOTAL format.
+ * Splits a raw `.txt` question database into record blocks.
+ * Supports standard `RECORD NNN` / `RECORD NNN/TOTAL` headers AND gracefully falls back
+ * to splitting on `Unique ID:` lines if an uploaded `.txt` sheet omits `RECORD` dividers.
+ * Never drops or alters question or solution text.
  */
-export function parseRawQuestionSheet(
-  rawText: string,
-  portal: PortalDefinition,
-  sourceSheetLabel: string
-): QuestionRecord[] {
-  const normalized = rawText.replace(/\r\n/g, '\n');
+function splitRawSheetBlocks(
+  normalized: string
+): Array<{ body: string; recordNumber: number }> {
   const recordRegex = /^RECORD\s+(\d+)(?:\/\d+)?\s*$/gm;
   const matches: { index: number; endOfHeader: number; recordNumber: number }[] = [];
 
@@ -378,17 +516,60 @@ export function parseRawQuestionSheet(
     });
   }
 
-  const records: QuestionRecord[] = [];
+  if (matches.length > 0) {
+    const blocks: Array<{ body: string; recordNumber: number }> = [];
+    for (let i = 0; i < matches.length; i++) {
+      const start = matches[i].endOfHeader;
+      const end = i + 1 < matches.length ? matches[i + 1].index : normalized.length;
+      const body = normalized
+        .slice(start, end)
+        .replace(/\n[-=]{10,}\s*$/m, '')
+        .trim();
+      if (body) {
+        blocks.push({ body, recordNumber: matches[i].recordNumber });
+      }
+    }
+    return blocks;
+  }
 
-  for (let i = 0; i < matches.length; i++) {
-    const start = matches[i].endOfHeader;
-    const end = i + 1 < matches.length ? matches[i + 1].index : normalized.length;
+  // Fallback: split directly on `Unique ID:` lines for headerless `.txt` sheets
+  const idRegex = /^Unique ID:\s*.+$/gim;
+  const idPositions: number[] = [];
+  while ((m = idRegex.exec(normalized)) !== null) {
+    idPositions.push(m.index);
+  }
+
+  const fallbackBlocks: Array<{ body: string; recordNumber: number }> = [];
+  for (let i = 0; i < idPositions.length; i++) {
+    const start = idPositions[i];
+    const end = i + 1 < idPositions.length ? idPositions[i + 1] : normalized.length;
     const body = normalized
       .slice(start, end)
       .replace(/\n[-=]{10,}\s*$/m, '')
       .trim();
+    if (body) {
+      fallbackBlocks.push({ body, recordNumber: i + 1 });
+    }
+  }
+  return fallbackBlocks;
+}
 
-    if (!body) continue;
+/**
+ * Parses a single raw `.txt` data sheet string verbatim without removing or modifying
+ * any question text, options, or solutions, while running automatic Exam/Field/Sub-Field categorization.
+ */
+export function parseRawQuestionSheet(
+  rawText: string,
+  portal: PortalDefinition,
+  sourceSheetLabel: string,
+  customMediaMap?: CustomQuestionMediaMap
+): QuestionRecord[] {
+  const normalized = rawText.replace(/\r\n/g, '\n');
+  const blocks = splitRawSheetBlocks(normalized);
+  const records: QuestionRecord[] = [];
+
+  for (let i = 0; i < blocks.length; i++) {
+    const { body, recordNumber } = blocks[i];
 
     const getLineField = (label: string): string => {
       const rx = new RegExp(`^${label}:\\s*(.*)$`, 'im');
@@ -400,20 +581,18 @@ export function parseRawQuestionSheet(
     if (!uniqueId) continue;
 
     const decodedId = decodeUniqueId(uniqueId);
-    const exam = getLineField('Exam') || decodedId.examCode;
+    const exam = normalizeExamName(getLineField('Exam'), decodedId.examCode);
     const yearParsed = parseInt(getLineField('Year'), 10);
     const year = Number.isFinite(yearParsed)
       ? yearParsed
       : parseInt(decodedId.yearMonth.slice(0, 4), 10) || 2026;
-    const rawField = getLineField('Field') || decodedId.fieldCode;
-    const field = normalizeFieldName(rawField, decodedId.fieldCode);
     const marksLabelRaw = getLineField('Marks Allotted');
     const marksAllotted = parseMarksNumber(marksLabelRaw, decodedId.marksTenths);
     const marksAllottedLabel = marksLabelRaw || `${marksAllotted} Marks`;
     const answerKeyRaw = getLineField('Answer Key');
     const natInputSpec = getLineField('Numerical Value Input Box');
     const tagsLine = getLineField('Sub-Field Tags');
-    const tags = parseHashtagList(tagsLine);
+    const rawTags = parseHashtagList(tagsLine);
 
     const isNat =
       decodedId.typeCode === 'NAT' ||
@@ -423,7 +602,7 @@ export function parseRawQuestionSheet(
     const optionImageOverrides = extractOptionImageLines(body);
 
     const questionMatch = body.match(
-      /^Question:\s*\n([\s\S]*?)(?=\n(?:Option Image\s|Diagram Description:|Diagram SVG:|Diagram Image:|Diagram Base64:|Diagram GIF:|Detailed Solution Description:)|(?![\s\S]))/im
+      /^Question:\s*\n?([\s\S]*?)(?=\n(?:Option\s+(?:Image|Base64|GIF)\s|Diagram Description:|Diagram SVG:|Diagram Image:|Diagram Base64:|Diagram GIF:|Detailed Solution Description:)|(?![\s\S]))/im
     );
     const questionBlock = questionMatch ? questionMatch[1].trim() : '';
     const { questionText, options } = parseQuestionAndOptions(
@@ -433,37 +612,48 @@ export function parseRawQuestionSheet(
       type,
       exam,
       answerKeyRaw,
-      optionImageOverrides
+      optionImageOverrides,
+      customMediaMap
+    );
+
+    const rawFieldHeader = getLineField('Field');
+    const { field, fieldCode } = normalizeFieldName(
+      rawFieldHeader,
+      decodedId.fieldCode,
+      rawTags,
+      questionText
     );
 
     const diagramDescMatch = body.match(
-      /^Diagram Description:\s*([\s\S]*?)(?=\n(?:Option Image\s|Diagram SVG:|Diagram Image:|Diagram Base64:|Diagram GIF:|Detailed Solution Description:)|(?![\s\S]))/im
+      /^Diagram Description:\s*([\s\S]*?)(?=\n(?:Option\s+(?:Image|Base64|GIF)\s|Diagram SVG:|Diagram Image:|Diagram Base64:|Diagram GIF:|Detailed Solution Description:)|(?![\s\S]))/im
     );
     const diagramDescription = diagramDescMatch ? diagramDescMatch[1].trim() : undefined;
 
     const diagramSvgMatch = body.match(
-      /^Diagram SVG:\s*\n?([\s\S]*?)(?=\n(?:Option Image\s|Diagram Image:|Diagram Base64:|Diagram GIF:|Detailed Solution Description:)|(?![\s\S]))/im
+      /^Diagram SVG:\s*\n?([\s\S]*?)(?=\n(?:Option\s+(?:Image|Base64|GIF)\s|Diagram Image:|Diagram Base64:|Diagram GIF:|Detailed Solution Description:)|(?![\s\S]))/im
     );
     const rawDiagramSvg = diagramSvgMatch ? diagramSvgMatch[1].trim() : undefined;
 
-    // Support Base64 PNG/JPEG/WebP/GIF in Diagram Image / Diagram Base64 / Diagram GIF (single or multi-line)
-    // AND also gracefully detect if user pasted Base64 image/GIF directly inside Diagram SVG:
     const diagramImgMatch = body.match(
-      /^Diagram\s+(?:Image|Base64|GIF):\s*\n?([\s\S]*?)(?=\n(?:Option Image\s|Diagram SVG:|Detailed Solution Description:)|(?![\s\S]))/im
+      /^Diagram\s+(?:Image|Base64|GIF):\s*\n?([\s\S]*?)(?=\n(?:Option\s+(?:Image|Base64|GIF)\s|Diagram SVG:|Detailed Solution Description:)|(?![\s\S]))/im
     );
     let explicitDiagramImg = diagramImgMatch ? diagramImgMatch[1].trim() : undefined;
 
     let diagramSvg: string | undefined;
     if (rawDiagramSvg) {
       if (/(?:<svg|&lt;svg)/i.test(rawDiagramSvg)) {
-        // Keep raw SVG here; sanitized lazily & cached on first render inside QuestionDiagram
         diagramSvg = rawDiagramSvg;
       } else if (!explicitDiagramImg && normalizeMediaSource(rawDiagramSvg)) {
         explicitDiagramImg = rawDiagramSvg;
       }
     }
 
-    const diagramImageUrl = resolveQuestionDiagramImage(portal.id, uniqueId, explicitDiagramImg);
+    const diagramImageUrl = resolveQuestionDiagramImage(
+      portal.id,
+      uniqueId,
+      explicitDiagramImg,
+      customMediaMap
+    );
 
     const solutionMatch = body.match(
       /^Detailed Solution Description:\s*\n?([\s\S]*?)(?![\s\S])/im
@@ -474,22 +664,29 @@ export function parseRawQuestionSheet(
 
     const keyParsed = normalizeAnswerKeyDetailed(answerKeyRaw, type, options, solutionText);
 
+    const explicitSubFieldHeader = getLineField('Sub-Field');
     const subFieldFromMap = portal.subFieldLabels[decodedId.subFieldCode];
-    const subFieldFromTag = tags.find(
+    const subFieldFromTag = rawTags.find(
       (t) => t.toLowerCase() !== field.toLowerCase() && t.toLowerCase() !== 'demo question'
     );
-    const subField = subFieldFromMap || subFieldFromTag || decodedId.subFieldCode;
+    const subField =
+      explicitSubFieldHeader ||
+      subFieldFromMap ||
+      subFieldFromTag ||
+      decodedId.subFieldCode;
+
+    const tags = rawTags.length > 0 ? rawTags : subField ? [subField] : [];
 
     records.push({
       uniqueId,
       decodedId,
       portalId: portal.id,
       sourceSheet: sourceSheetLabel,
-      recordNumber: matches[i].recordNumber,
+      recordNumber,
       exam,
       year,
       field,
-      fieldCode: decodedId.fieldCode,
+      fieldCode,
       subField,
       subFieldCode: decodedId.subFieldCode,
       type,
@@ -513,17 +710,91 @@ export function parseRawQuestionSheet(
   return records;
 }
 
+export interface UploadedTxtAnalysis {
+  totalParsed: number;
+  newQuestionsCount: number;
+  duplicateCount: number;
+  mcqCount: number;
+  natCount: number;
+  detectedExams: string[];
+  detectedFields: string[];
+  detectedSubFields: string[];
+}
+
 /**
- * Parses all sheets registered in a portal, detects duplicate Unique IDs immediately,
- * builds an O(1) lookup Map, and constructs the active-only Field -> Sub-Field -> Tags hierarchy.
+ * Analyzes a user-uploaded `.txt` question bank file using the exact verbatim parser
+ * and automatic categorization engine before saving it to IndexedDB.
  */
-export function buildParsedPortalBank(portal: PortalDefinition): ParsedPortalBank {
+export function analyzeUploadedTxtSheet(
+  rawText: string,
+  portal: PortalDefinition,
+  fileName: string,
+  existingIds: Set<string>
+): UploadedTxtAnalysis {
+  const parsed = parseRawQuestionSheet(rawText, portal, fileName);
+  const seenLocal = new Set<string>();
+  const exams = new Set<string>();
+  const fields = new Set<string>();
+  const subFields = new Set<string>();
+  let newQuestionsCount = 0;
+  let duplicateCount = 0;
+  let mcqCount = 0;
+  let natCount = 0;
+
+  for (const q of parsed) {
+    if (existingIds.has(q.uniqueId) || seenLocal.has(q.uniqueId)) {
+      duplicateCount++;
+      continue;
+    }
+    seenLocal.add(q.uniqueId);
+    newQuestionsCount++;
+    if (q.type === 'NAT') natCount++;
+    else mcqCount++;
+    exams.add(q.exam);
+    fields.add(q.field);
+    subFields.add(q.subField);
+  }
+
+  return {
+    totalParsed: parsed.length,
+    newQuestionsCount,
+    duplicateCount,
+    mcqCount,
+    natCount,
+    detectedExams: Array.from(exams).sort(),
+    detectedFields: Array.from(fields).sort(),
+    detectedSubFields: Array.from(subFields).sort(),
+  };
+}
+
+export interface BuildPortalBankOptions {
+  extraSheets?: SheetSource[];
+  customMediaMap?: CustomQuestionMediaMap;
+}
+
+/**
+ * Parses all bundled + user-uploaded `.txt` sheets registered in a portal,
+ * preserves every question & solution verbatim, builds an O(1) lookup Map,
+ * constructs the active-only Field -> Sub-Field -> Tags hierarchy, and precomputes the fast searchIndex.
+ */
+export function buildParsedPortalBank(
+  portal: PortalDefinition,
+  options: BuildPortalBankOptions = {}
+): ParsedPortalBank {
+  const { extraSheets = [], customMediaMap } = options;
+  const allSheets = [...portal.sheets, ...extraSheets];
+
   const questions: QuestionRecord[] = [];
   const questionMap = new Map<string, QuestionRecord>();
   const duplicates: DuplicateIdConflict[] = [];
 
-  for (const sheet of portal.sheets) {
-    const parsed = parseRawQuestionSheet(sheet.rawText, portal, sheet.label);
+  for (const sheet of allSheets) {
+    const parsed = parseRawQuestionSheet(
+      sheet.rawText,
+      portal,
+      sheet.label,
+      customMediaMap
+    );
     for (const q of parsed) {
       const existing = questionMap.get(q.uniqueId);
       if (existing) {
@@ -669,8 +940,10 @@ export function buildParsedPortalBank(portal: PortalDefinition): ParsedPortalBan
   };
 
   if (duplicates.length > 0 && typeof console !== 'undefined') {
-    console.error('[QuestionBank] Duplicate Unique IDs detected:', duplicates);
+    console.warn('[QuestionBank] Duplicate Unique IDs skipped:', duplicates.length);
   }
+
+  const searchIndex = buildQuestionSearchIndex(questions);
 
   return {
     portal,
@@ -679,5 +952,6 @@ export function buildParsedPortalBank(portal: PortalDefinition): ParsedPortalBan
     fields,
     stats,
     duplicates,
+    searchIndex,
   };
 }

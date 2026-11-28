@@ -16,6 +16,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useState, useRef, useEffect, ReactNode } from 'react';
 import { useCBTData } from '../hooks/useCBTData';
 import { useAllQuestionBanks } from '../hooks/useQuestionBank';
+import { searchQuestionBank } from '../utils/questionBankSearch';
 import { PWAInstallButton } from './PWAInstallButton';
 import { CBTTest } from '../data/cbtData';
 import { StartExamModal } from './StartExamModal';
@@ -136,13 +137,11 @@ export default function Header({
   const bankQuestionResults = trimmedQuery
     ? questionBanks
         .flatMap((b) =>
-          b.questions
-            .filter((q) => {
-              const hay = `${q.uniqueId} ${q.subField} ${q.field} ${q.exam} ${q.year} ${q.tags.join(' ')} ${q.questionText}`.toLowerCase();
-              return hay.includes(trimmedQuery);
-            })
-            .slice(0, 4)
-            .map((q) => ({ portalId: b.portal.id, portalName: b.portal.name, question: q }))
+          searchQuestionBank(b.searchIndex, trimmedQuery, 4).map((q) => ({
+            portalId: b.portal.id,
+            portalName: b.portal.name,
+            question: q,
+          }))
         )
         .slice(0, 4)
     : [];

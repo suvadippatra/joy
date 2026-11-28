@@ -13,6 +13,7 @@ import {
 import Header from '../components/Header';
 import { useQuestionBank } from '../hooks/useQuestionBank';
 import { QuestionRecord, QuestionType } from '../types/questionBank';
+import { getMatchingQuestionIdSet } from '../utils/questionBankSearch';
 import { QuestionCard } from '../components/questionBank/QuestionCard';
 import { ExplorerTestPreset } from '../components/questionBank/BankExplorerTab';
 
@@ -156,6 +157,11 @@ export default function QuestionBankPyqPage() {
 
   const trimmedSearch = searchQuery.trim().toLowerCase();
 
+  const searchMatchIds = useMemo(
+    () => getMatchingQuestionIdSet(bank?.searchIndex, trimmedSearch),
+    [bank?.searchIndex, trimmedSearch]
+  );
+
   // Final filtered & sorted question stream
   const filteredQuestions = useMemo(() => {
     const list = examScopedPool.filter((q) => {
@@ -167,11 +173,7 @@ export default function QuestionBankPyqPage() {
         if (selectedSubCode !== 'ALL' && q.subFieldCode !== selectedSubCode) return false;
       }
       if (selectedType !== 'ALL' && q.type !== selectedType) return false;
-      if (trimmedSearch) {
-        const optText = q.options.map((o) => o.text).join(' ');
-        const hay = `${q.uniqueId} ${q.questionText} ${optText} ${q.exam} ${q.year} ${q.field} ${q.subField} ${q.tags.join(' ')}`.toLowerCase();
-        if (!hay.includes(trimmedSearch)) return false;
-      }
+      if (searchMatchIds && !searchMatchIds.has(q.uniqueId)) return false;
       return true;
     });
 
@@ -196,7 +198,7 @@ export default function QuestionBankPyqPage() {
     selectedField,
     selectedSubCode,
     selectedType,
-    trimmedSearch,
+    searchMatchIds,
     yearOrder,
   ]);
 

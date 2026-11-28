@@ -3,6 +3,8 @@ import {
   NAMED_MEDIA_ASSETS,
   QuestionMediaBundle,
 } from './advancedPhysicsMedia';
+import { sanitizeMediaDataUrl } from '../../../utils/mediaValidator';
+import { CustomQuestionMediaMap } from '../../../utils/questionBankStorage';
 
 const PORTAL_MEDIA_REGISTRIES: Record<string, Record<string, QuestionMediaBundle>> = {
   'advanced-physics': ADVANCED_PHYSICS_MEDIA,
@@ -11,61 +13,45 @@ const PORTAL_MEDIA_REGISTRIES: Record<string, Record<string, QuestionMediaBundle
 /**
  * Normalizes a stored media string into a browser-safe `<img src>` URL.
  * Accepts:
- * - Full `data:image/...;base64,...` strings
- * - Raw base64 payloads (auto-detected and prefixed with `data:image/png;base64,`)
- * - Local relative paths (`/assets/...`)
- * Rejects unsafe schemes like `javascript:` or `data:text/html`.
+ * - Named media registry keys (`media:MY_KEY`)
+ * - Full raster/GIF `data:image/(png|jpeg|webp|gif|bmp|avif);base64,...` strings
+ * - Raw base64 raster/GIF payloads (strictly verified via magic header prefixes)
+ * - Safe local relative paths (`/assets/...`)
+ * Rejects `javascript:`, `vbscript:`, `data:text/html`, and unverified data URIs.
  */
 export function normalizeMediaSource(raw?: string | null): string | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
 
-  if (/^(?:javascript|vbscript|data:text\/html)/i.test(trimmed)) {
-    return undefined;
-  }
-
-  // Named media lookup: media:MY_KEY
   if (trimmed.toLowerCase().startsWith('media:')) {
     const key = trimmed.slice(6).trim();
     const resolved = NAMED_MEDIA_ASSETS[key];
-    return resolved ? normalizeMediaSource(resolved) : undefined;
+    return resolved ? sanitizeMediaDataUrl(resolved) : undefined;
   }
 
-  // Already a valid image data URI
-  if (/^data:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml|bmp|avif);base64,/i.test(trimmed)) {
-    return trimmed;
-  }
-
-  // Local path or relative URL
-  if (trimmed.startsWith('/') || trimmed.startsWith('./') || trimmed.startsWith('assets/')) {
-    return trimmed;
-  }
-
-  // Raw base64 payload (heuristically long base64 string with no spaces)
-  if (trimmed.length >= 64 && /^[A-Za-z0-9+/=\r\n]+$/.test(trimmed)) {
-    const compact = trimmed.replace(/\s+/g, '');
-    // Detect JPEG/GIF/WebP/PNG magic headers in base64
-    let mime = 'image/png';
-    if (compact.startsWith('/9j/')) mime = 'image/jpeg';
-    else if (compact.startsWith('R0lGOD')) mime = 'image/gif';
-    else if (compact.startsWith('UklGR')) mime = 'image/webp';
-    else if (compact.startsWith('PHN2Zy') || compact.startsWith('PD94bWw')) mime = 'image/svg+xml';
-    return `data:${mime};base64,${compact}`;
-  }
-
-  return undefined;
+  return sanitizeMediaDataUrl(trimmed);
 }
 
 /**
- * Resolves the diagram image for a question from either an explicit sheet reference
- * (`Diagram Image: ...`) or the decoupled portal Base64 media store.
+ * Resolves the diagram image/GIF for a question.
+ * Priority:
+ * 1. User-uploaded secure IndexedDB media override (Settings Image/GIF manager)
+ * 2. Explicit `.txt` sheet inline reference (`Diagram Image:` / `Diagram Base64:` / `Diagram GIF:`)
+ * 3. Bundled decoupled portal Base64 media store
  */
 export function resolveQuestionDiagramImage(
   portalId: string,
   uniqueId: string,
-  explicitRef?: string
+  explicitRef?: string,
+  customMediaMap?: CustomQuestionMediaMap
 ): string | undefined {
+  const customOverride = customMediaMap?.[uniqueId]?.diagramImageUrl;
+  if (customOverride) {
+    const safeCustom = normalizeMediaSource(customOverride);
+    if (safeCustom) return safeCustom;
+  }
+
   if (explicitRef) {
     const direct = normalizeMediaSource(explicitRef);
     if (direct) return direct;
@@ -77,26 +63,24 @@ export function resolveQuestionDiagramImage(
     return normalizeMediaSource(bundle.diagram);
   }
 
-  // Also check named assets by convention `${uniqueId}` or `${uniqueId}__diagram`
   const named = NAMED_MEDIA_ASSETS[uniqueId] || NAMED_MEDIA_ASSETS[`${uniqueId}__diagram`];
   return named ? normalizeMediaSource(named) : undefined;
 }
 
 /**
- * Resolves an option image for a question from either an explicit inline reference
- * (`Option Image (a): ...` / `[img:KEY]`) or the decoupled portal Base64 media store.
+ * Resolves an option image/GIF for a question.
+ * Priority:
+ * 1. User-uploaded secure IndexedDB option media override
+ * 2. Explicit `.txt` sheet inline reference (`Option Image (a):` / `Option GIF (a):` / `[img:KEY]`)
+ * 3. Bundled decoupled portal Base64 media store
  */
 export function resolveOptionImage(
   portalId: string,
   uniqueId: string,
   optionLabel: string,
-  explicitRef?: string
+  explicitRef?: string,
+  customMediaMap?: CustomQuestionMediaMap
 ): string | undefined {
-  if (explicitRef) {
-    const direct = normalizeMediaSource(explicitRef);
-    if (direct) return direct;
-  }
-
   const cleanLabel = optionLabel.trim().toLowerCase();
   const altMap: Record<string, string> = {
     a: '1',
@@ -109,6 +93,23 @@ export function resolveOptionImage(
     '4': 'd',
   };
   const altLabel = altMap[cleanLabel];
+
+  const customOpts = customMediaMap?.[uniqueId]?.optionImages;
+  if (customOpts) {
+    const customRaw =
+      customOpts[cleanLabel] ||
+      customOpts[cleanLabel.toUpperCase()] ||
+      (altLabel ? customOpts[altLabel] || customOpts[altLabel.toUpperCase()] : undefined);
+    if (customRaw) {
+      const safeCustom = normalizeMediaSource(customRaw);
+      if (safeCustom) return safeCustom;
+    }
+  }
+
+  if (explicitRef) {
+    const direct = normalizeMediaSource(explicitRef);
+    if (direct) return direct;
+  }
 
   const registry = PORTAL_MEDIA_REGISTRIES[portalId.toLowerCase()];
   const opts = registry?.[uniqueId]?.options;

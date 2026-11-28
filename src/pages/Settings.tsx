@@ -4,6 +4,8 @@ import { Settings as SettingsIcon, Type, HardDrive, Trash2, RefreshCw, CheckCirc
 import localforage from 'localforage';
 import { useSubjectCategories } from '../hooks/useSubjectCategories';
 import { useButtonDisplayMode, ButtonDisplayMode } from '../hooks/useButtonDisplayMode';
+import { QuestionBankManagerSection } from '../components/settings/QuestionBankManagerSection';
+import { clearAllCustomQuestionBankData } from '../utils/questionBankStorage';
 
 export default function Settings() {
   const [settings, setSettings] = useState({
@@ -244,6 +246,7 @@ export default function Settings() {
     setCleanFeedback(null);
     try {
       await localforage.clear();
+      await clearAllCustomQuestionBankData();
       localStorage.removeItem('recent_tests');
       localStorage.removeItem('cbtSettings');
       if ('caches' in window) {
@@ -267,7 +270,10 @@ export default function Settings() {
       <Header title="Settings" showBack />
       
       <main className="max-w-2xl mx-auto p-4 sm:p-6 lg:p-8 space-y-8 animate-fade-in">
-        
+
+        {/* Question Bank .txt Database & Secure Image/GIF Manager */}
+        <QuestionBankManagerSection />
+
         {/* Subjects & Categories Management Card */}
         <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
           <div className="p-4 sm:p-6 border-b border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 flex items-center justify-between gap-2 flex-wrap">

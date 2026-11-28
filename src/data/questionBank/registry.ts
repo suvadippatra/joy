@@ -4,13 +4,14 @@ import day2PyqRaw from './sheets/day_2_tifr_csir_57.txt?raw';
 import day3PyqRaw from './sheets/day_3_tifr_csir_71.txt?raw';
 import day4PyqRaw from './sheets/day_4_tifr_csir_83.txt?raw';
 import day5To6PyqRaw from './sheets/day_5_6_tifr_csir_199.txt?raw';
-import { ParsedPortalBank, PortalDefinition } from '../../types/questionBank';
+import { ParsedPortalBank, PortalDefinition, SheetSource } from '../../types/questionBank';
 import { buildParsedPortalBank } from '../../utils/questionBankParser';
+import { getQuestionBankStoreSnapshot } from '../../utils/questionBankStorage';
 
 /**
  * Generalized Question Bank Portal Registry.
- * Add new raw .txt sheets into `sheets` array of any portal, or register additional portals
- * (e.g. Advanced Mathematics, Physical Chemistry) without modifying UI or exam engine code.
+ * All bundled sheets remain raw `.txt` files under `src/data/questionBank/sheets/`
+ * and merge seamlessly with user-uploaded `.txt` sheets & secure image/GIF overrides.
  */
 export const QUESTION_BANK_PORTALS: PortalDefinition[] = [
   {
@@ -91,8 +92,8 @@ export const QUESTION_BANK_PORTALS: PortalDefinition[] = [
   },
 ];
 
-// Memoized parsed portal cache (built once on first access, 0ms thereafter)
-const parsedBankCache = new Map<string, ParsedPortalBank>();
+// Version-stamped parsed portal cache (rebuilt ONLY when custom .txt sheets or media change)
+const parsedBankCache = new Map<string, { version: number; bank: ParsedPortalBank }>();
 
 export function getPortalDefinition(portalId: string): PortalDefinition | undefined {
   return QUESTION_BANK_PORTALS.find((p) => p.id.toLowerCase() === portalId.toLowerCase());
@@ -101,12 +102,27 @@ export function getPortalDefinition(portalId: string): PortalDefinition | undefi
 export function getParsedPortalBank(portalId: string): ParsedPortalBank | undefined {
   const def = getPortalDefinition(portalId);
   if (!def) return undefined;
-  let cached = parsedBankCache.get(def.id);
-  if (!cached) {
-    cached = buildParsedPortalBank(def);
-    parsedBankCache.set(def.id, cached);
+
+  const store = getQuestionBankStoreSnapshot();
+  const cached = parsedBankCache.get(def.id);
+  if (cached && cached.version === store.version) {
+    return cached.bank;
   }
-  return cached;
+
+  const extraSheets: SheetSource[] = store.sheets
+    .filter((s) => s.portalId.toLowerCase() === def.id.toLowerCase())
+    .map((s) => ({
+      id: s.id,
+      label: s.label,
+      rawText: s.rawText,
+    }));
+
+  const bank = buildParsedPortalBank(def, {
+    extraSheets,
+    customMediaMap: store.mediaMap,
+  });
+  parsedBankCache.set(def.id, { version: store.version, bank });
+  return bank;
 }
 
 export function getAllParsedPortalBanks(): ParsedPortalBank[] {

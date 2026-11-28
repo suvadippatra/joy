@@ -40,12 +40,13 @@ export function QuestionDiagram({
 }: QuestionDiagramProps) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
+  const hasImage = Boolean(imageUrl);
   const sanitizedSvg = useMemo(
-    () => (svg ? sanitizeSvgMarkup(svg) : undefined),
-    [svg]
+    () => (!hasImage && svg ? sanitizeSvgMarkup(svg) : undefined),
+    [hasImage, svg]
   );
 
-  if (!sanitizedSvg && !imageUrl) return null;
+  if (!hasImage && !sanitizedSvg) return null;
 
   return (
     <>
@@ -60,17 +61,17 @@ export function QuestionDiagram({
           aria-label="Open zoomable diagram preview"
           className="group relative w-full bg-white rounded-xl border border-slate-200 dark:border-slate-700 hover:border-blue-400 p-2.5 flex items-center justify-center overflow-hidden transition-colors cursor-zoom-in"
         >
-          {sanitizedSvg ? (
-            <div
-              className="qb-svg-container flex items-center justify-center w-full [&>svg]:max-w-full [&>svg]:h-auto"
-              dangerouslySetInnerHTML={{ __html: sanitizedSvg }}
-            />
-          ) : imageUrl ? (
+          {imageUrl ? (
             <img
               src={imageUrl}
               alt={description || 'Question diagram'}
               className="max-w-full h-auto max-h-60 object-contain"
               loading="lazy"
+            />
+          ) : sanitizedSvg ? (
+            <div
+              className="qb-svg-container flex items-center justify-center w-full [&>svg]:max-w-full [&>svg]:h-auto"
+              dangerouslySetInnerHTML={{ __html: sanitizedSvg }}
             />
           ) : null}
 
@@ -83,7 +84,7 @@ export function QuestionDiagram({
       <MediaLightboxModal
         isOpen={lightboxOpen}
         onClose={() => setLightboxOpen(false)}
-        sanitizedSvg={sanitizedSvg}
+        sanitizedSvg={imageUrl ? undefined : sanitizedSvg}
         imageUrl={imageUrl}
         alt={description || 'Question diagram'}
       />

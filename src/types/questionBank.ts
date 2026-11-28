@@ -120,6 +120,7 @@ export interface ParsedPortalBank {
   fields: FieldNode[];
   stats: PortalStats;
   duplicates: DuplicateIdConflict[];
+  searchIndex?: import('../utils/questionBankSearch').QuestionSearchIndex;
 }
 
 export type MarkingSchemeMode = 'fixed' | 'per_question';
