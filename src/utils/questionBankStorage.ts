@@ -1,7 +1,17 @@
 import localforage from 'localforage';
+import { ParsedPortalBank } from '../types/questionBank';
 
 export const CUSTOM_TXT_SHEETS_KEY = 'qb_custom_txt_sheets_v1';
 export const CUSTOM_QUESTION_MEDIA_KEY = 'qb_custom_media_v1';
+export const OFFLINE_PARSED_BANKS_KEY = 'qb_offline_parsed_banks_v2';
+export const OFFLINE_DATA_META_KEY = 'qb_offline_data_meta_v2';
+
+export interface OfflineDataMeta {
+  enabled: boolean;
+  cachedAt: string;
+  totalQuestions: number;
+  sizeBytesApprox: number;
+}
 
 export interface CustomTxtSheetRecord {
   id: string;
@@ -32,6 +42,8 @@ interface StoreSnapshot {
   hydrated: boolean;
   sheets: CustomTxtSheetRecord[];
   mediaMap: CustomQuestionMediaMap;
+  offlineBanks?: Record<string, ParsedPortalBank>;
+  offlineMeta?: OfflineDataMeta | null;
 }
 
 let snapshot: StoreSnapshot = {
@@ -39,6 +51,8 @@ let snapshot: StoreSnapshot = {
   hydrated: false,
   sheets: [],
   mediaMap: {},
+  offlineBanks: undefined,
+  offlineMeta: null,
 };
 
 let hydrationPromise: Promise<void> | null = null;
@@ -50,6 +64,10 @@ function emitChange() {
     version: snapshot.version + 1,
   };
   listeners.forEach((fn) => fn());
+}
+
+export function notifyQuestionBankListeners(): void {
+  emitChange();
 }
 
 export function getQuestionBankStoreSnapshot(): StoreSnapshot {
@@ -64,7 +82,7 @@ export function subscribeQuestionBankStore(listener: () => void): () => void {
 }
 
 /**
- * Hydrates user-uploaded `.txt` sheets and secure image/GIF overrides once from IndexedDB.
+ * Hydrates user-uploaded `.txt` sheets, secure image/GIF overrides, and optional offline pre-cached bank from IndexedDB.
  * Safe to call repeatedly — deduplicates concurrent hydration calls.
  */
 export async function hydrateQuestionBankStore(force = false): Promise<void> {
@@ -73,9 +91,11 @@ export async function hydrateQuestionBankStore(force = false): Promise<void> {
 
   hydrationPromise = (async () => {
     try {
-      const [storedSheets, storedMedia] = await Promise.all([
+      const [storedSheets, storedMedia, storedOfflineMeta, storedOfflineBanks] = await Promise.all([
         localforage.getItem<CustomTxtSheetRecord[]>(CUSTOM_TXT_SHEETS_KEY),
         localforage.getItem<CustomQuestionMediaMap>(CUSTOM_QUESTION_MEDIA_KEY),
+        localforage.getItem<OfflineDataMeta>(OFFLINE_DATA_META_KEY),
+        localforage.getItem<Record<string, ParsedPortalBank>>(OFFLINE_PARSED_BANKS_KEY),
       ]);
 
       const nextSheets = Array.isArray(storedSheets) ? storedSheets : [];
@@ -87,6 +107,11 @@ export async function hydrateQuestionBankStore(force = false): Promise<void> {
         hydrated: true,
         sheets: nextSheets,
         mediaMap: nextMedia,
+        offlineMeta: storedOfflineMeta || null,
+        offlineBanks:
+          storedOfflineBanks && typeof storedOfflineBanks === 'object'
+            ? storedOfflineBanks
+            : undefined,
       };
       listeners.forEach((fn) => fn());
     } catch {
@@ -100,6 +125,43 @@ export async function hydrateQuestionBankStore(force = false): Promise<void> {
   })();
 
   return hydrationPromise;
+}
+
+export async function saveOfflineParsedBanksSnapshot(
+  banksMap: Record<string, ParsedPortalBank>,
+  totalQuestions: number,
+  sizeBytesApprox: number
+): Promise<OfflineDataMeta> {
+  const meta: OfflineDataMeta = {
+    enabled: true,
+    cachedAt: new Date().toISOString(),
+    totalQuestions,
+    sizeBytesApprox,
+  };
+  await Promise.all([
+    localforage.setItem(OFFLINE_PARSED_BANKS_KEY, banksMap),
+    localforage.setItem(OFFLINE_DATA_META_KEY, meta),
+  ]);
+  snapshot = {
+    ...snapshot,
+    offlineBanks: banksMap,
+    offlineMeta: meta,
+  };
+  emitChange();
+  return meta;
+}
+
+export async function removeOfflineParsedBanksSnapshot(): Promise<void> {
+  await Promise.all([
+    localforage.removeItem(OFFLINE_PARSED_BANKS_KEY),
+    localforage.removeItem(OFFLINE_DATA_META_KEY),
+  ]);
+  snapshot = {
+    ...snapshot,
+    offlineBanks: undefined,
+    offlineMeta: null,
+  };
+  emitChange();
 }
 
 export async function saveCustomTxtSheet(record: CustomTxtSheetRecord): Promise<void> {

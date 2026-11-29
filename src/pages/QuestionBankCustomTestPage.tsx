@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import Header from '../components/Header';
 import { useQuestionBank } from '../hooks/useQuestionBank';
+import { areBundledSheetsLoaded } from '../data/questionBank/registry';
 import { CustomTestBuilderTab } from '../components/questionBank/CustomTestBuilderTab';
 import { ExplorerTestPreset } from '../components/questionBank/BankExplorerTab';
 
@@ -42,6 +43,20 @@ export default function QuestionBankCustomTestPage() {
             >
               Back to Home
             </button>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (!areBundledSheetsLoaded() && bank.questions.length === 0) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col">
+        <Header title={`${bank.portal.shortName} · Custom Test`} showBack onBack={handleBack} />
+        <main className="flex-1 flex items-center justify-center p-6">
+          <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm text-xs font-bold text-slate-600 dark:text-slate-300">
+            <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-ping" />
+            <span>Loading question bank...</span>
           </div>
         </main>
       </div>

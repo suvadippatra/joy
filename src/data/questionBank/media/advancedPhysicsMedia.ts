@@ -24,6 +24,8 @@
  * ```
  */
 
+import { BUNDLED_PHYSICS_DIAGRAMS } from './bundledPhysicsImages';
+
 export interface QuestionMediaBundle {
   /** Base64 data URI (or local path) for the main question figure/diagram */
   diagram?: string;
@@ -37,7 +39,12 @@ export interface QuestionMediaBundle {
  * files (e.g. `day1Media.ts`, `day2Media.ts`) and spread into `ADVANCED_PHYSICS_MEDIA`.
  */
 export const ADVANCED_PHYSICS_MEDIA: Record<string, QuestionMediaBundle> = {
-  // Add base64 question diagrams & option images keyed by Unique ID here.
+  ...Object.fromEntries(
+    Object.entries(BUNDLED_PHYSICS_DIAGRAMS).map(([uniqueId, diagram]) => [
+      uniqueId,
+      { diagram },
+    ])
+  ),
 };
 
 /**

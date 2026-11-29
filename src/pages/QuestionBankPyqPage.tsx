@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import Header from '../components/Header';
 import { useQuestionBank } from '../hooks/useQuestionBank';
+import { areBundledSheetsLoaded } from '../data/questionBank/registry';
 import { QuestionRecord, QuestionType } from '../types/questionBank';
 import { getMatchingQuestionIdSet } from '../utils/questionBankSearch';
 import { QuestionCard } from '../components/questionBank/QuestionCard';
@@ -332,6 +333,20 @@ export default function QuestionBankPyqPage() {
     );
   }
 
+  if (!areBundledSheetsLoaded() && bank.questions.length === 0) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col">
+        <Header title={`${bank.portal.shortName} · PYQs`} showBack onBack={handleBack} />
+        <main className="flex-1 flex items-center justify-center p-6">
+          <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm text-xs font-bold text-slate-600 dark:text-slate-300">
+            <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-ping" />
+            <span>Loading PYQ archive...</span>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   let runningIndex = 0;
 
   return (
@@ -604,7 +619,7 @@ export default function QuestionBankPyqPage() {
                 </button>
                 {availableSubFields.map((sf) => (
                   <button
-                    key={sf.code}
+                    key={`${sf.field}::${sf.code}::${sf.name}`}
                     type="button"
                     onClick={() => setSelectedSubCode(sf.code)}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border whitespace-nowrap shrink-0 tabular-nums transition-colors ${

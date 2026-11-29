@@ -59,6 +59,7 @@ export default function QuestionBankHistoryPage() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 py-4">
         <BankHistoryTab
           portalId={bank.portal.id}
+          bank={bank}
           attempts={attempts}
           onDeleteAttempt={deleteAttempt}
           onGoToBuilder={() =>

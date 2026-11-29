@@ -1,6 +1,13 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { renderQpfText, escapeHtml } from '../utils/qpBilingualMath';
+import { RecycleBinModal } from '../components/maker/RecycleBinModal';
+import {
+  moveQuestionToRecycleBin,
+  getRecycleBinItems,
+  subscribeRecycleBin,
+  RecycledQuestionItem,
+} from '../utils/questionRecycleBin';
 
 const QP_STYLES = `
 .qp-maker-root {
@@ -422,6 +429,58 @@ const QP_STYLES = `
 .qp-maker-root .toast.warn { border-left-color: var(--orange); }
 @keyframes qpSlideIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 
+@media (min-width: 769px) {
+  .qp-maker-root .qp-mobile-only { display: none !important; }
+}
+
+@media (max-width: 768px) {
+  .qp-maker-root #topbar {
+    height: 46px;
+    padding: 0 8px;
+    gap: 6px;
+  }
+  .qp-maker-root .qp-desktop-only,
+  .qp-maker-root #paper-badge,
+  .qp-maker-root #topbar .vdiv,
+  .qp-maker-root #resize-handle {
+    display: none !important;
+  }
+  .qp-maker-root .brand {
+    font-size: 0.82rem;
+    gap: 5px;
+  }
+  .qp-maker-root .tbtn {
+    padding: 4px 8px;
+    font-size: 0.73rem;
+  }
+  .qp-maker-root #sidebar {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    border-right: none;
+  }
+  .qp-maker-root #right-col {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .qp-maker-root:not(.mobile-preview-mode) #right-col {
+    display: none !important;
+  }
+  .qp-maker-root.mobile-preview-mode #sidebar {
+    display: none !important;
+  }
+  .qp-maker-root #pbar {
+    overflow-x: auto;
+    padding: 0 8px;
+    gap: 6px;
+  }
+  .qp-maker-root #import-strip {
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 6px 10px;
+  }
+}
+
 @media print {
   @page { size: A4; margin: 0; }
   body * { visibility: hidden; }
@@ -569,6 +628,19 @@ PASTE YOUR RAW QUESTIONS BELOW THIS LINE:
 export default function QPMaker() {
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
+  const restoreQuestionRef = useRef<((item: RecycledQuestionItem<any>) => void) | null>(null);
+  const [mobileView, setMobileView] = useState<'edit' | 'preview'>('edit');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isRecycleBinOpen, setIsRecycleBinOpen] = useState(false);
+  const [recycleBinCount, setRecycleBinCount] = useState<number>(
+    () => getRecycleBinItems('qp-maker').length
+  );
+
+  useEffect(() => {
+    const syncBin = () => setRecycleBinCount(getRecycleBinItems('qp-maker').length);
+    syncBin();
+    return subscribeRecycleBin(syncBin);
+  }, []);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -1818,6 +1890,25 @@ export default function QPMaker() {
         }, 40);
       } else if (act === 'del-q') {
         const sec = S.sections[si];
+        const deletedQ = sec.questions[qi];
+        if (deletedQ) {
+          const hasText =
+            Boolean(deletedQ.text && String(deletedQ.text).trim()) ||
+            Boolean(deletedQ.mcqImg) ||
+            Boolean(deletedQ.extra) ||
+            (Array.isArray(deletedQ.opts) && deletedQ.opts.some((o: string) => Boolean(o && o.trim())));
+          if (hasText || sec.questions.length > 1) {
+            moveQuestionToRecycleBin({
+              source: 'qp-maker',
+              sectionName: sec.name || `Section ${si + 1}`,
+              paperTitle: S.exam?.title || 'Question Paper',
+              previewText: deletedQ.text || 'Question with diagram/options',
+              questionType: String(sec.type || 'short').toUpperCase(),
+              payload: deletedQ,
+            });
+            toast('Question moved to Recycle Bin (7d)');
+          }
+        }
         if (sec.questions[qi + 1]?.orWithPrev) sec.questions[qi + 1].orWithPrev = false;
         sec.questions.splice(qi, 1);
         renderSections();
@@ -2548,6 +2639,21 @@ export default function QPMaker() {
       };
     }
 
+    restoreQuestionRef.current = (item: RecycledQuestionItem<any>) => {
+      if (!S.sections || S.sections.length === 0) return;
+      const targetSec =
+        S.sections.find((s: any) => s.name === item.sectionName) || S.sections[0];
+      const restored = {
+        ...JSON.parse(JSON.stringify(item.payload)),
+        id: Date.now() + Math.random(),
+        orWithPrev: false,
+      };
+      targetSec.questions.push(restored);
+      renderSections();
+      renderPreview();
+      toast('Question restored from Recycle Bin!');
+    };
+
     // Boot: load KaTeX + JSZip then render Demo QPF
     Promise.all([
       loadScript('qp-katex-js', `${import.meta.env.BASE_URL}libs/katex.min.js`),
@@ -2563,13 +2669,16 @@ export default function QPMaker() {
   }, []);
 
   return (
-    <div ref={rootRef} className="qp-maker-root">
+    <div
+      ref={rootRef}
+      className={`qp-maker-root ${mobileView === 'preview' ? 'mobile-preview-mode' : ''}`}
+    >
       <style>{QP_STYLES}</style>
 
       {/* TOPBAR */}
       <div id="topbar">
         <button className="tbtn" onClick={() => navigate('/')} title="Back to Main Homepage">
-          ← Home
+          ← <span className="qp-desktop-only">Home</span>
         </button>
         <div className="vdiv" />
         <div className="brand">
@@ -2581,28 +2690,264 @@ export default function QPMaker() {
         <div className="vdiv" />
         <div id="paper-badge">বার্ষিক পরীক্ষা - ২০২৫</div>
         <div className="spacer" />
-        <button className="tbtn" id="btn-info">
+
+        {/* Mobile Segmented Edit / Preview Toggle */}
+        <div
+          className="qp-mobile-only"
+          style={{
+            display: 'inline-flex',
+            background: 'var(--surface2)',
+            border: '1px solid var(--border)',
+            borderRadius: '6px',
+            padding: '2px',
+            gap: '2px',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setMobileView('edit')}
+            style={{
+              padding: '3px 8px',
+              borderRadius: '4px',
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              border: 'none',
+              cursor: 'pointer',
+              background: mobileView === 'edit' ? 'var(--accent)' : 'transparent',
+              color: mobileView === 'edit' ? '#fff' : 'var(--text2)',
+            }}
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileView('preview')}
+            style={{
+              padding: '3px 8px',
+              borderRadius: '4px',
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              border: 'none',
+              cursor: 'pointer',
+              background: mobileView === 'preview' ? 'var(--accent)' : 'transparent',
+              color: mobileView === 'preview' ? '#fff' : 'var(--text2)',
+            }}
+          >
+            Preview
+          </button>
+        </div>
+
+        <button className="tbtn qp-desktop-only" id="btn-info">
           ℹ Info
         </button>
-        <button className="tbtn" id="btn-guide">
+        <button className="tbtn qp-desktop-only" id="btn-guide">
           📖 Guide
         </button>
-        <button className="tbtn" id="btn-theme" title="Toggle dark / light mode">
+        <button className="tbtn qp-desktop-only" id="btn-theme" title="Toggle dark / light mode">
           ☀️ Light
         </button>
-        <button className="tbtn" id="btn-autofit" title="Auto-shrink font to fit 1 page">
+        <button className="tbtn qp-desktop-only" id="btn-autofit" title="Auto-shrink font to fit 1 page">
           ⚡ Auto-fit
         </button>
-        <button className="tbtn" id="btn-ans-space" title="Toggle blank answer lines after questions">
+        <button className="tbtn qp-desktop-only" id="btn-ans-space" title="Toggle blank answer lines after questions">
           📝 Ans Space: OFF
         </button>
-        <button className="tbtn" id="btn-settings">
+        <button
+          type="button"
+          className="tbtn qp-desktop-only"
+          onClick={() => setIsRecycleBinOpen(true)}
+          title="Deleted Questions Recycle Bin (7-Day Recovery)"
+        >
+          🗑 Bin{recycleBinCount > 0 ? ` (${recycleBinCount})` : ''}
+        </button>
+        <button className="tbtn qp-desktop-only" id="btn-settings">
           ⚙ Settings
         </button>
         <button className="tbtn primary" id="btn-print">
-          🖨 Print / PDF
+          🖨 <span className="qp-desktop-only">Print /</span> PDF
+        </button>
+
+        {/* Mobile Triple-Dot Menu Button */}
+        <button
+          type="button"
+          className="tbtn qp-mobile-only"
+          onClick={() => setMobileMenuOpen((v) => !v)}
+          title="More Tools"
+          style={{ position: 'relative', padding: '4px 9px', fontWeight: 800 }}
+        >
+          ⋮
+          {recycleBinCount > 0 && (
+            <span
+              style={{
+                position: 'absolute',
+                top: '-4px',
+                right: '-4px',
+                width: '14px',
+                height: '14px',
+                borderRadius: '50%',
+                background: 'var(--orange)',
+                color: '#fff',
+                fontSize: '9px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {recycleBinCount > 9 ? '9+' : recycleBinCount}
+            </span>
+          )}
         </button>
       </div>
+
+      {/* Mobile Triple-Dot Popup Drawer */}
+      {mobileMenuOpen && (
+        <div
+          className="qp-mobile-only"
+          onClick={() => setMobileMenuOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9998,
+            background: 'rgba(0,0,0,0.6)',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: 'var(--surface)',
+              borderTop: '1px solid var(--border)',
+              borderRadius: '18px 18px 0 0',
+              padding: '14px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingBottom: '8px',
+                borderBottom: '1px solid var(--border)',
+              }}
+            >
+              <span style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--text)' }}>
+                QP Studio Quick Tools
+              </span>
+              <button
+                type="button"
+                className="tbtn"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="tbtn"
+              style={{ justifyContent: 'flex-start', padding: '9px 12px' }}
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setMobileView('preview');
+                document.getElementById('btn-autofit')?.click();
+              }}
+            >
+              ⚡ Auto-fit to 1 Page
+            </button>
+
+            <button
+              type="button"
+              className="tbtn"
+              style={{ justifyContent: 'flex-start', padding: '9px 12px' }}
+              onClick={() => {
+                setMobileMenuOpen(false);
+                document.getElementById('btn-ans-space')?.click();
+              }}
+            >
+              📝 Toggle Answer Space Lines
+            </button>
+
+            <button
+              type="button"
+              className="tbtn"
+              style={{ justifyContent: 'flex-start', padding: '9px 12px' }}
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setMobileView('preview');
+                document.getElementById('btn-settings')?.click();
+              }}
+            >
+              ⚙ Paper &amp; Layout Settings
+            </button>
+
+            <button
+              type="button"
+              className="tbtn"
+              style={{ justifyContent: 'space-between', padding: '9px 12px' }}
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setIsRecycleBinOpen(true);
+              }}
+            >
+              <span>🗑 Recycle Bin (7-Day Recovery)</span>
+              <span
+                style={{
+                  background: 'var(--orange)',
+                  color: '#fff',
+                  borderRadius: '999px',
+                  padding: '1px 7px',
+                  fontSize: '0.7rem',
+                  fontWeight: 800,
+                }}
+              >
+                {recycleBinCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="tbtn"
+              style={{ justifyContent: 'flex-start', padding: '9px 12px' }}
+              onClick={() => {
+                setMobileMenuOpen(false);
+                document.getElementById('btn-theme')?.click();
+              }}
+            >
+              ☀️ / 🌙 Toggle Light / Dark Theme
+            </button>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <button
+                type="button"
+                className="tbtn"
+                style={{ justifyContent: 'center', padding: '9px 10px' }}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  document.getElementById('btn-guide')?.click();
+                }}
+              >
+                📖 Math Guide
+              </button>
+              <button
+                type="button"
+                className="tbtn"
+                style={{ justifyContent: 'center', padding: '9px 10px' }}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  document.getElementById('btn-info')?.click();
+                }}
+              >
+                ℹ Info
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* WORKSPACE */}
       <div id="workspace">
@@ -3052,6 +3397,15 @@ $\\sqrt{২৫} = ৫$          →  √২৫ = ৫
       </div>
 
       <div id="toasts" />
+
+      {/* 7-Day Question Recycle Bin Modal */}
+      <RecycleBinModal
+        isOpen={isRecycleBinOpen}
+        onClose={() => setIsRecycleBinOpen(false)}
+        source="qp-maker"
+        studioLabel="প্রশ্নপত্র Maker (QP Studio)"
+        onRestoreItem={(item) => restoreQuestionRef.current?.(item)}
+      />
     </div>
   );
 }

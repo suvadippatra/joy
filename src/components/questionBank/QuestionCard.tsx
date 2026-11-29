@@ -2,6 +2,7 @@ import { memo, useState, useEffect } from 'react';
 import { ChevronDown, ChevronUp, CheckCircle2, Hash } from 'lucide-react';
 import { QuestionRecord } from '../../types/questionBank';
 import { MathText, QuestionDiagram, ZoomableImage } from './MathAndDiagramRenderer';
+import { QuestionIdEyeToggle } from './QuestionIdEyeToggle';
 
 interface QuestionCardProps {
   question: QuestionRecord;
@@ -58,16 +59,15 @@ export const QuestionCard = memo(function QuestionCard({
           <span className="hidden sm:inline">&middot;</span>
           <span className="hidden sm:inline tabular-nums">{question.marksAllottedLabel}</span>
         </div>
-        <span
-          className="hidden sm:inline font-mono text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500 tabular-nums select-all shrink-0"
-          title="Unique Question ID"
-        >
-          {question.uniqueId}
-        </span>
+        <QuestionIdEyeToggle uniqueId={question.uniqueId} />
       </div>
 
       {/* Main Content + Side Utility Rail (Diagram, Answer Key Button, Hashtags) */}
-      <div className="mt-2.5 sm:mt-3 flex flex-col md:flex-row gap-3 sm:gap-4 items-start min-w-0">
+      <div
+        className={`mt-2.5 sm:mt-3 flex flex-col ${
+          hasDiagram ? 'md:flex-row' : 'lg:flex-row'
+        } gap-3 sm:gap-4 items-start min-w-0`}
+      >
         {/* Left / Primary Column: Stem + MCQ Options or NAT Box */}
         <div className="flex-1 min-w-0 w-full space-y-2.5 sm:space-y-3 overflow-hidden">
           <div className="text-sm sm:text-[15px] text-slate-800 dark:text-slate-100 leading-relaxed min-w-0 overflow-x-auto">
@@ -127,11 +127,13 @@ export const QuestionCard = memo(function QuestionCard({
           )}
         </div>
 
-        {/* Right Side Column (Desktop) / Compact Action Strip (Mobile) */}
+        {/* Right Side Column (Desktop / Tablet-with-Diagram) or Bottom Compact Action Strip */}
         <aside
-          className={`w-full ${
-            hasDiagram ? 'md:w-56 lg:w-64' : 'md:w-48 lg:w-52'
-          } shrink-0 md:border-l md:border-slate-100 dark:md:border-slate-800 md:pl-3.5 flex flex-col gap-2`}
+          className={`w-full shrink-0 flex flex-col gap-2 ${
+            hasDiagram
+              ? 'md:w-56 lg:w-64 md:border-l md:border-slate-100 dark:md:border-slate-800 md:pl-3.5'
+              : 'lg:w-48 lg:border-l lg:border-slate-100 dark:lg:border-slate-800 lg:pl-3.5'
+          }`}
         >
           {hasDiagram && (
             <QuestionDiagram
@@ -142,12 +144,14 @@ export const QuestionCard = memo(function QuestionCard({
             />
           )}
 
-          {/* Answer Button + Mobile Collapsible Tags Toggle */}
-          <div className="flex items-center gap-2 md:block">
+          {/* Answer Button + Collapsible Tags Toggle */}
+          <div className={`flex items-center gap-2 ${hasDiagram ? 'md:block' : 'lg:block'}`}>
             <button
               type="button"
               onClick={() => setExpanded((prev) => !prev)}
-              className={`flex-1 md:w-full inline-flex items-center justify-between gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors min-w-0 ${
+              className={`flex-1 ${
+                hasDiagram ? 'md:w-full' : 'lg:w-full'
+              } inline-flex items-center justify-between gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors min-w-0 ${
                 expanded
                   ? 'border-emerald-500/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
                   : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-blue-400 hover:text-blue-700 dark:hover:text-blue-300'
@@ -169,7 +173,9 @@ export const QuestionCard = memo(function QuestionCard({
               <button
                 type="button"
                 onClick={() => setMobileTagsOpen((v) => !v)}
-                className={`md:hidden inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold border shrink-0 transition-colors tabular-nums ${
+                className={`${
+                  hasDiagram ? 'md:hidden' : 'lg:hidden'
+                } inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold border shrink-0 transition-colors tabular-nums ${
                   mobileTagsOpen
                     ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
                     : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300'
@@ -182,9 +188,13 @@ export const QuestionCard = memo(function QuestionCard({
             )}
           </div>
 
-          {/* Tags: always visible on md+, toggled via #N button on mobile */}
+          {/* Tags: always visible on right rail, toggled via #N button when in bottom strip */}
           {question.tags.length > 0 && (
-            <div className={`${mobileTagsOpen ? 'flex' : 'hidden'} md:flex flex-wrap gap-1`}>
+            <div
+              className={`${mobileTagsOpen ? 'flex' : 'hidden'} ${
+                hasDiagram ? 'md:flex' : 'lg:flex'
+              } flex-wrap gap-1`}
+            >
               {visibleTags.map((tag) => {
                 const isActive = activeTag?.toLowerCase() === tag.toLowerCase();
                 return (
@@ -223,9 +233,6 @@ export const QuestionCard = memo(function QuestionCard({
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-emerald-700 dark:text-emerald-400">
               Answer Key: {question.answerKeyRaw || question.answerKey}
-            </span>
-            <span className="sm:hidden font-mono text-[10px] text-slate-400 dark:text-slate-500 select-all">
-              {question.uniqueId}
             </span>
           </div>
           {question.solutionText && (

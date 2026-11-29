@@ -52,6 +52,13 @@ import QuestionPaletteTray from '../components/maker/QuestionPaletteTray';
 import MobileMoreMenu from '../components/maker/MobileMoreMenu';
 import StudioLandingHub from '../components/StudioLandingHub';
 import { useButtonDisplayMode } from '../hooks/useButtonDisplayMode';
+import { RecycleBinModal } from '../components/maker/RecycleBinModal';
+import {
+  moveQuestionToRecycleBin,
+  getRecycleBinItems,
+  subscribeRecycleBin,
+  RecycledQuestionItem,
+} from '../utils/questionRecycleBin';
 
 const CBT_DRAFT_KEY = 'cbt_maker_draft';
 const CBT_HAS_USER_DRAFT_KEY = 'cbt_maker_has_user_draft';
@@ -60,6 +67,16 @@ export default function CBTMaker() {
   const navigate = useNavigate();
   const [showLandingHub, setShowLandingHub] = useState<boolean>(true);
   const { buttonDisplayMode, shouldShowLabel } = useButtonDisplayMode();
+  const [isRecycleBinOpen, setIsRecycleBinOpen] = useState(false);
+  const [recycleBinCount, setRecycleBinCount] = useState<number>(
+    () => getRecycleBinItems('cbt-maker').length
+  );
+
+  useEffect(() => {
+    const syncBin = () => setRecycleBinCount(getRecycleBinItems('cbt-maker').length);
+    syncBin();
+    return subscribeRecycleBin(syncBin);
+  }, []);
 
   const [hasActiveDraft, setHasActiveDraft] = useState<boolean>(() => {
     try {
@@ -384,11 +401,30 @@ export default function CBTMaker() {
     });
   }, [activeSectionName, activeQuestionIndex]);
 
-  // Delete Question at Index
+  // Delete Question at Index (Saves to 7-Day Recycle Bin before removal)
   const handleDeleteQuestionAtIndex = useCallback((idx: number = activeQuestionIndex) => {
     if (!activeSectionName) return;
     setAppState(prev => {
       const currentList = prev.questionsBySection[activeSectionName] || [];
+      const qToDelete = currentList[idx];
+      if (qToDelete) {
+        const hasContent =
+          Boolean(qToDelete.text && qToDelete.text.trim()) ||
+          Boolean(qToDelete.image) ||
+          Boolean(qToDelete.explanation && qToDelete.explanation.trim()) ||
+          (qToDelete.options || []).some((o) => Boolean(o && o.trim()));
+        if (hasContent || currentList.length > 1) {
+          moveQuestionToRecycleBin<Question>({
+            source: 'cbt-maker',
+            sectionName: activeSectionName,
+            paperTitle: prev.examTitle || 'Untitled CBT Paper',
+            previewText: qToDelete.text || qToDelete.explanation || 'Question with media/options',
+            questionType: qToDelete.type,
+            payload: qToDelete,
+          });
+        }
+      }
+
       if (currentList.length <= 1) {
         // Reset current question content instead of deleting
         const updatedList = [...currentList];
@@ -425,6 +461,32 @@ export default function CBTMaker() {
       setActiveQuestionIndex(prev => Math.max(0, prev - 1));
     });
   }, [activeSectionName, activeQuestionIndex]);
+
+  // Restore Question from 7-Day Recycle Bin
+  const handleRestoreRecycledQuestion = useCallback(
+    (item: RecycledQuestionItem<Question>) => {
+      const targetSec =
+        appState.sections.some((s) => s.name === item.sectionName)
+          ? item.sectionName
+          : activeSectionName || appState.sections[0]?.name || 'Section 1';
+      const restoredQ: Question = {
+        ...item.payload,
+        id: Date.now(),
+      };
+      setAppState((prev) => {
+        const list = prev.questionsBySection[targetSec] || [];
+        return {
+          ...prev,
+          questionsBySection: {
+            ...prev.questionsBySection,
+            [targetSec]: [...list, restoredQ],
+          },
+        };
+      });
+      setActiveSectionName(targetSec);
+    },
+    [appState.sections, activeSectionName]
+  );
 
   // Move Question Up/Down/Left/Right at Index
   const handleMoveQuestionAtIndex = useCallback((idx: number, dir: 'up' | 'down' | 'left' | 'right') => {
@@ -898,8 +960,8 @@ export default function CBTMaker() {
             {shouldShowLabel(isQuestionTrayOpen, true) && <span className="hidden sm:inline">Palette</span>}
           </button>
 
-          {/* Desktop & Tablet Secondary Action Buttons (Visible on screens >= 480px) */}
-          <div className="hidden min-[480px]:flex items-center gap-1 sm:gap-1.5">
+          {/* Desktop & Tablet Secondary Action Buttons (Visible on screens >= 768px so mobile never clips) */}
+          <div className="hidden md:flex items-center gap-1 sm:gap-1.5">
             {/* View Mode Segmented Controls: Split | Edit | View (Smart Active-Label Default) */}
             <div className="flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs gap-0.5">
               <button
@@ -972,6 +1034,20 @@ export default function CBTMaker() {
 
             <button
               type="button"
+              onClick={() => setIsRecycleBinOpen(true)}
+              title="Recycle Bin (7-Day Recovery)"
+              className="relative p-1.5 rounded-lg text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 transition-colors cursor-pointer"
+            >
+              <Trash2 size={14} />
+              {recycleBinCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-amber-600 text-white text-[9px] font-extrabold flex items-center justify-center">
+                  {recycleBinCount > 9 ? '9+' : recycleBinCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setIsExamSettingsOpen(true)}
               title="Exam Settings"
               className="p-1.5 rounded-lg text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 transition-colors cursor-pointer"
@@ -980,8 +1056,8 @@ export default function CBTMaker() {
             </button>
           </div>
 
-          {/* Mobile Phone Kebab Triple-Dot Menu (Strictly phone layout < 480px) */}
-          <div className="min-[480px]:hidden flex items-center">
+          {/* Mobile Triple-Dot Menu (All screens < 768px) */}
+          <div className="md:hidden flex items-center">
             <MobileMoreMenu
               layoutMode={layoutMode}
               onChangeLayoutMode={setLayoutMode}
@@ -989,6 +1065,8 @@ export default function CBTMaker() {
               onOpenPasteImport={() => setIsPasteImportOpen(true)}
               onOpenLaTeXGuide={() => setIsLaTeXGuideOpen(true)}
               onOpenExamSettings={() => setIsExamSettingsOpen(true)}
+              onOpenRecycleBin={() => setIsRecycleBinOpen(true)}
+              recycleBinCount={recycleBinCount}
               onResetDraft={executeResetDraft}
               onLoadDemo={executeLoadDemo}
             />
@@ -1569,6 +1647,15 @@ export default function CBTMaker() {
           onUpdateTitle={newTitle => setAppState(prev => ({ ...prev, examTitle: newTitle }))}
         />
       )}
+
+      {/* 7-Day Question Recycle Bin Modal */}
+      <RecycleBinModal<Question>
+        isOpen={isRecycleBinOpen}
+        onClose={() => setIsRecycleBinOpen(false)}
+        source="cbt-maker"
+        studioLabel="CBT Exam Maker"
+        onRestoreItem={handleRestoreRecycledQuestion}
+      />
     </div>
   );
 }

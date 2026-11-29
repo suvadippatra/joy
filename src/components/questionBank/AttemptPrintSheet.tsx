@@ -103,21 +103,21 @@ export function AttemptPrintSheet({
                   )}
                 </div>
 
-                {(q.diagramSvg || q.diagramImageUrl) && (
+                {(q.diagramImageUrl || q.diagramSvg) && (
                   <div className="w-44 shrink-0 border border-slate-200 rounded-lg p-1.5 bg-white">
-                    {q.diagramSvg ? (
+                    {q.diagramImageUrl ? (
+                      <img
+                        src={q.diagramImageUrl}
+                        alt={q.diagramDescription || 'Question figure'}
+                        className="w-full max-h-40 object-contain"
+                      />
+                    ) : q.diagramSvg ? (
                       <div
                         className="qb-svg-container w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-40"
                         aria-label={q.diagramDescription || 'Question figure'}
                         dangerouslySetInnerHTML={{
                           __html: sanitizeSvgMarkup(q.diagramSvg) || '',
                         }}
-                      />
-                    ) : q.diagramImageUrl ? (
-                      <img
-                        src={q.diagramImageUrl}
-                        alt={q.diagramDescription || 'Question figure'}
-                        className="w-full max-h-40 object-contain"
                       />
                     ) : null}
                   </div>
@@ -142,9 +142,9 @@ export function AttemptPrintSheet({
                   </div>
 
                   {includeSolutions && q.solutionText && (
-                    <div className="text-[12px] text-slate-800 leading-relaxed">
-                      <strong>Solution: </strong>
-                      <MathText text={q.solutionText} inline />
+                    <div className="text-[12px] text-slate-800 leading-relaxed space-y-1">
+                      <strong className="block">Solution:</strong>
+                      <MathText text={q.solutionText} />
                     </div>
                   )}
                 </div>

@@ -14,10 +14,12 @@ const ALLOWED_SVG_TAGS = new Set([
   'tspan',
   'defs',
   'marker',
+  'pattern',
   'lineargradient',
   'radialgradient',
   'stop',
   'clippath',
+  'mask',
   'title',
   'desc',
 ]);
@@ -56,6 +58,7 @@ const ALLOWED_SVG_ATTRS = new Set([
   'font-family',
   'font-weight',
   'font-style',
+  'letter-spacing',
   'text-anchor',
   'dominant-baseline',
   'dx',
@@ -71,6 +74,12 @@ const ALLOWED_SVG_ATTRS = new Set([
   'orient',
   'marker-end',
   'marker-start',
+  'marker-mid',
+  'patternunits',
+  'patterntransform',
+  'patterncontentunits',
+  'clip-path',
+  'mask',
 ]);
 
 /**
@@ -186,24 +195,54 @@ function sanitizeElementAttributes(el: Element): void {
 const katexRenderCache = new Map<string, string>();
 const MAX_KATEX_CACHE = 3000;
 
+export interface RenderKatexOptions {
+  preserveParagraphs?: boolean;
+}
+
 /**
  * Renders mixed plain text + LaTeX math ($...$, $$...$$, \(...\), \[...\]) into safe HTML
  * using the bundled offline KaTeX library (zero CDN dependencies) with LRU memoization.
+ * When `preserveParagraphs` is enabled, blank-line-separated paragraphs (`\n\n`) render
+ * as spaced `<p>` blocks while single newlines (`\n`) render cleanly as `<br />`.
  */
-export function renderTextWithKatex(input: string): string {
+export function renderTextWithKatex(
+  input: string,
+  options: RenderKatexOptions = {}
+): string {
   if (!input) return '';
-  const cached = katexRenderCache.get(input);
+  const preserveParagraphs = Boolean(options.preserveParagraphs);
+  const cacheKey = `${preserveParagraphs ? 'P:' : 'I:'}${input}`;
+  const cached = katexRenderCache.get(cacheKey);
   if (cached !== undefined) return cached;
 
+  const normalized = input.replace(/\r\n?/g, '\n');
   const tokenRegex = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?:\\\$|[^$\n])+?\$)/g;
-  let result = '';
+
+  const paragraphs: string[] = [''];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
-  while ((match = tokenRegex.exec(input)) !== null) {
+  const appendPlainChunk = (plainChunk: string) => {
+    if (!plainChunk) return;
+    if (!preserveParagraphs) {
+      paragraphs[0] += escapeHtml(plainChunk).replace(/\n/g, '<br />');
+      return;
+    }
+
+    const parts = plainChunk.split(/\n[ \t]*\n+/);
+    parts.forEach((part, idx) => {
+      if (idx > 0) {
+        paragraphs.push('');
+      }
+      if (part) {
+        paragraphs[paragraphs.length - 1] += escapeHtml(part).replace(/\n/g, '<br />');
+      }
+    });
+  };
+
+  while ((match = tokenRegex.exec(normalized)) !== null) {
     if (match.index > lastIndex) {
-      const plainChunk = input.slice(lastIndex, match.index);
-      result += escapeHtml(plainChunk).replace(/\n/g, '<br />');
+      appendPlainChunk(normalized.slice(lastIndex, match.index));
     }
 
     const token = match[0];
@@ -224,29 +263,42 @@ export function renderTextWithKatex(input: string): string {
       displayMode = false;
     }
 
+    let renderedMath: string;
     try {
-      result += katex.renderToString(expr, {
+      renderedMath = katex.renderToString(expr, {
         displayMode,
         throwOnError: false,
         strict: false,
         trust: false,
       });
     } catch {
-      result += `<code class="font-mono text-xs">${escapeHtml(token)}</code>`;
+      renderedMath = `<code class="font-mono text-xs">${escapeHtml(token)}</code>`;
     }
 
+    paragraphs[paragraphs.length - 1] += renderedMath;
     lastIndex = tokenRegex.lastIndex;
   }
 
-  if (lastIndex < input.length) {
-    result += escapeHtml(input.slice(lastIndex)).replace(/\n/g, '<br />');
+  if (lastIndex < normalized.length) {
+    appendPlainChunk(normalized.slice(lastIndex));
+  }
+
+  let result: string;
+  if (preserveParagraphs && paragraphs.length > 1) {
+    result = paragraphs
+      .map((para) => para.replace(/^(?:<br \/>)+|(?:<br \/>)+$/g, '').trim())
+      .filter((para) => para.length > 0)
+      .map((para) => `<p class="mb-2.5 last:mb-0">${para}</p>`)
+      .join('');
+  } else {
+    result = paragraphs[0] || '';
   }
 
   if (katexRenderCache.size >= MAX_KATEX_CACHE) {
     const firstKey = katexRenderCache.keys().next().value;
     if (firstKey !== undefined) katexRenderCache.delete(firstKey);
   }
-  katexRenderCache.set(input, result);
+  katexRenderCache.set(cacheKey, result);
 
   return result;
 }

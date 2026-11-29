@@ -16,6 +16,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useState, useRef, useEffect, ReactNode } from 'react';
 import { useCBTData } from '../hooks/useCBTData';
 import { useAllQuestionBanks } from '../hooks/useQuestionBank';
+import { ensureBundledSheetsLoaded } from '../data/questionBank/registry';
 import { searchQuestionBank } from '../utils/questionBankSearch';
 import { PWAInstallButton } from './PWAInstallButton';
 import { CBTTest } from '../data/cbtData';
@@ -53,7 +54,13 @@ export default function Header({
   const mobileMenuRef = useRef<HTMLDivElement>(null);
 
   const { tests } = useCBTData();
-  const questionBanks = useAllQuestionBanks();
+  const questionBanks = useAllQuestionBanks({ lazy: true });
+
+  useEffect(() => {
+    if (isSearchOpen || mobileSearchOpen || searchQuery.trim().length > 0) {
+      void ensureBundledSheetsLoaded();
+    }
+  }, [isSearchOpen, mobileSearchOpen, searchQuery]);
 
   const [typedText, setTypedText] = useState('Test');
   const [wordIndex, setWordIndex] = useState(0);

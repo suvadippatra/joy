@@ -8,7 +8,7 @@ import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { Upload, X, Leaf, Dna, Activity, FlaskConical, Microscope, Clock, Percent, Target, ArrowRight, Edit3, Check, Sparkles, Database, Calculator, BookOpen, GraduationCap, Layers, FileText, Printer } from 'lucide-react';
 import Footer from '../components/Footer';
 import { useReports } from '../hooks/useReports';
-import { useAllQuestionBanks } from '../hooks/useQuestionBank';
+import { PORTAL_SUMMARIES } from '../data/questionBank/registry';
 import { useQuestionBankHistory } from '../hooks/useQuestionBankHistory';
 import { formatDurationSeconds } from '../utils/questionBankScoring';
 import { StartExamModal } from '../components/StartExamModal';
@@ -28,7 +28,6 @@ interface PendingImportData {
 export default function Home() {
   const { tests, addLocalTest } = useCBTData();
   const { reports } = useReports();
-  const questionBanks = useAllQuestionBanks();
   const { allAttempts: qbAttempts } = useQuestionBankHistory();
   const { subjects, getCategoriesForSubject, addSubject } = useSubjectCategories();
   const navigate = useNavigate();
@@ -334,70 +333,41 @@ export default function Home() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5">
-            {questionBanks.map((bank) => (
-              <div
-                key={bank.portal.id}
-                className="group relative overflow-hidden rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500 p-5 transition-all hover:shadow-lg flex flex-col justify-between gap-4"
+            {PORTAL_SUMMARIES.map((summary) => (
+              <Link
+                key={summary.id}
+                to={`/bank/${summary.id}`}
+                className="group relative overflow-hidden rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500 px-4 py-4 sm:p-5 transition-all hover:shadow-lg hover:-translate-y-0.5 flex items-center justify-between gap-4"
               >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                      {bank.portal.categoryLabel}
-                    </div>
-                    <h3 className="mt-1 text-lg sm:text-xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
-                      {bank.portal.name}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base sm:text-xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight truncate">
+                      {summary.name}
                     </h3>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-                      <span className="font-bold text-slate-900 dark:text-slate-200">
-                        {bank.stats.totalQuestions} Questions
-                      </span>
-                      <span>&middot;</span>
-                      <span>{bank.stats.fieldCount} Fields</span>
-                      <span>&middot;</span>
-                      <span>{bank.stats.subFieldCount} Sub-Fields</span>
-                      <span>&middot;</span>
-                      <span>
-                        {bank.stats.mcqCount} MCQ / {bank.stats.natCount} NAT
-                      </span>
-                    </div>
+                    <ArrowRight
+                      size={16}
+                      className="text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 group-hover:translate-x-0.5 transition-all shrink-0"
+                    />
                   </div>
-
-                  <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center shrink-0">
-                    <Microscope size={22} />
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+                    <span className="font-bold text-slate-900 dark:text-slate-200">
+                      {summary.totalQuestions} Questions
+                    </span>
+                    <span>&middot;</span>
+                    <span>{summary.fieldCount} Fields</span>
+                    <span>&middot;</span>
+                    <span>{summary.subFieldCount} Sub-Fields</span>
+                    <span>&middot;</span>
+                    <span>
+                      {summary.mcqCount} MCQ / {summary.natCount} NAT
+                    </span>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                  <Link
-                    to={`/bank/${bank.portal.id}`}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition-colors"
-                  >
-                    <span>Open Portal</span>
-                    <ArrowRight size={15} />
-                  </Link>
-                  <Link
-                    to={`/bank/${bank.portal.id}/pyqs`}
-                    state={{ from: '/' }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 hover:border-indigo-400 text-indigo-700 dark:text-indigo-300 text-xs sm:text-sm font-semibold transition-colors"
-                  >
-                    <span>Exam PYQs</span>
-                  </Link>
-                  <Link
-                    to={`/bank/${bank.portal.id}/custom-test`}
-                    state={{ from: '/' }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-blue-400 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors"
-                  >
-                    <span>Custom Test</span>
-                  </Link>
-                  <Link
-                    to={`/bank/${bank.portal.id}/history`}
-                    state={{ from: '/' }}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-                  >
-                    <span>History</span>
-                  </Link>
+                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+                  <Microscope size={22} />
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         </section>

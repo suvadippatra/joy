@@ -11,6 +11,8 @@ import {
   History,
   Search,
   X,
+  FileText,
+  FileCode2,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -23,6 +25,7 @@ import {
 } from 'recharts';
 import Header from '../components/Header';
 import { useQuestionBank } from '../hooks/useQuestionBank';
+import { areBundledSheetsLoaded } from '../data/questionBank/registry';
 import {
   saveActiveExamSession,
   useQuestionBankHistory,
@@ -32,9 +35,11 @@ import {
   GradedOutcome,
   gradeQuestionBankAttempt,
 } from '../utils/questionBankScoring';
-import { ActiveExamSession } from '../types/questionBank';
+import { ActiveExamSession, QuestionRecord } from '../types/questionBank';
 import { MathText, QuestionDiagram, ZoomableImage } from '../components/questionBank/MathAndDiagramRenderer';
+import { QuestionIdEyeToggle } from '../components/questionBank/QuestionIdEyeToggle';
 import { AttemptPrintSheet } from '../components/questionBank/AttemptPrintSheet';
+import { DirectExportModal, DirectExportMode } from '../components/questionBank/DirectExportModal';
 
 type ReviewFilter = 'all' | GradedOutcome;
 
@@ -56,6 +61,8 @@ export default function QuestionBankAttemptView() {
   const [breakdownScope, setBreakdownScope] = useState<'auto' | 'field' | 'subField'>('auto');
   const [includeSolutionsInPrint, setIncludeSolutionsInPrint] = useState(true);
   const [includeResponsesInPrint, setIncludeResponsesInPrint] = useState(true);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [exportModalMode, setExportModalMode] = useState<DirectExportMode>('qp');
 
   const handleBack = useCallback(() => {
     navigate(`/bank/${portalId}/history`);
@@ -72,6 +79,15 @@ export default function QuestionBankAttemptView() {
     );
   }, [attempt, bank]);
 
+  const attemptQuestions = useMemo(() => {
+    if (!graded) return [];
+    const list: QuestionRecord[] = [];
+    for (const r of graded.results) {
+      if (r.question) list.push(r.question);
+    }
+    return list;
+  }, [graded]);
+
   const handlePrint = useCallback(() => {
     document.body.classList.add('qb-printing');
     const cleanup = () => {
@@ -85,13 +101,17 @@ export default function QuestionBankAttemptView() {
     }, 80);
   }, []);
 
+  const isWaitingForSheets = Boolean(
+    attempt && bank && bank.questions.length === 0 && !areBundledSheetsLoaded()
+  );
+
   // Auto-trigger print if navigated with ?print=1
   useEffect(() => {
-    if (!loading && attempt && graded && searchParams.get('print') === '1') {
+    if (!loading && !isWaitingForSheets && attempt && graded && searchParams.get('print') === '1') {
       setSearchParams({}, { replace: true });
       handlePrint();
     }
-  }, [loading, attempt, graded, searchParams, setSearchParams, handlePrint]);
+  }, [loading, isWaitingForSheets, attempt, graded, searchParams, setSearchParams, handlePrint]);
 
   const handleRetake = () => {
     if (!attempt) return;
@@ -119,7 +139,7 @@ export default function QuestionBankAttemptView() {
     navigate(`/bank/${portalId}/exam/${sessionId}`);
   };
 
-  if (loading) {
+  if (loading || isWaitingForSheets) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col">
         <Header title="Exam Analysis" showBack onBack={() => navigate(`/bank/${portalId}/history`)} />
@@ -200,20 +220,44 @@ export default function QuestionBankAttemptView() {
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
+                onClick={() => {
+                  setExportModalMode('qp');
+                  setExportModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-400 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors"
+              >
+                <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <span>Download QP (English)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setExportModalMode('cbt');
+                  setExportModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-indigo-400 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors"
+              >
+                <FileCode2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <span>Export CBT HTML</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={handlePrint}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition-colors"
               >
                 <Printer className="w-4 h-4" />
-                <span>Print Questions &amp; Solutions</span>
+                <span>Print Report</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleRetake}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-400 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-400 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors"
               >
                 <RotateCcw className="w-4 h-4" />
-                <span>Retake Same Set</span>
+                <span>Retake</span>
               </button>
 
               <button
@@ -518,11 +562,9 @@ export default function QuestionBankAttemptView() {
                         <span>
                           {q.field} / {q.subField}
                         </span>
-                        <span className="hidden sm:inline">&middot;</span>
-                        <span className="hidden sm:inline font-mono text-[11px]">{q.uniqueId}</span>
                       </div>
 
-                      <div className="flex items-center gap-3 tabular-nums font-semibold">
+                      <div className="flex items-center gap-2.5 tabular-nums font-semibold">
                         <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 font-normal">
                           <Clock className="w-3.5 h-3.5" />
                           {formatDurationSeconds(item.timeSpentSeconds)}
@@ -544,6 +586,8 @@ export default function QuestionBankAttemptView() {
                             Skipped (0)
                           </span>
                         )}
+
+                        <QuestionIdEyeToggle uniqueId={q.uniqueId} />
                       </div>
                     </div>
 
@@ -655,6 +699,18 @@ export default function QuestionBankAttemptView() {
         results={graded.results}
         includeSolutions={includeSolutionsInPrint}
         includeUserResponses={includeResponsesInPrint}
+      />
+
+      <DirectExportModal
+        isOpen={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        mode={exportModalMode}
+        questions={attemptQuestions}
+        defaultTitle={attempt.testTitle}
+        defaultSubtitle={attempt.portalName}
+        defaultDurationMinutes={attempt.durationMinutes}
+        defaultCorrectMarks={attempt.markingScheme.correctMarks}
+        defaultWrongMarks={attempt.markingScheme.wrongMarks}
       />
     </div>
   );

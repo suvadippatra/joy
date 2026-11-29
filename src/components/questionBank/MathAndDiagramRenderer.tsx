@@ -7,10 +7,20 @@ interface MathTextProps {
   text: string;
   className?: string;
   inline?: boolean;
+  preserveParagraphs?: boolean;
 }
 
-export function MathText({ text, className = '', inline = false }: MathTextProps) {
-  const html = useMemo(() => renderTextWithKatex(text), [text]);
+export function MathText({
+  text,
+  className = '',
+  inline = false,
+  preserveParagraphs,
+}: MathTextProps) {
+  const shouldPreserveParagraphs = preserveParagraphs ?? !inline;
+  const html = useMemo(
+    () => renderTextWithKatex(text, { preserveParagraphs: shouldPreserveParagraphs }),
+    [text, shouldPreserveParagraphs]
+  );
   const Tag = inline ? 'span' : 'div';
 
   return (

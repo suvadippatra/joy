@@ -19,6 +19,11 @@ export function useCBTData() {
 
   useEffect(() => {
     loadTests();
+    const handler = () => {
+      void loadTests();
+    };
+    window.addEventListener('cbt_settings_changed', handler);
+    return () => window.removeEventListener('cbt_settings_changed', handler);
   }, []);
 
   const addLocalTest = async (test: CBTTest, htmlContent: string) => {

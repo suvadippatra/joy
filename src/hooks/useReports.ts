@@ -32,6 +32,11 @@ export function useReports() {
 
   useEffect(() => {
     loadReports();
+    const handler = () => {
+      void loadReports();
+    };
+    window.addEventListener('cbt_settings_changed', handler);
+    return () => window.removeEventListener('cbt_settings_changed', handler);
   }, []);
 
   const addReport = useCallback(async (report: Omit<ExamReport, 'id' | 'date'>) => {

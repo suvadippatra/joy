@@ -10,21 +10,29 @@ import './index.css';
 (window as any).katex = katex;
 (window as any).renderMathInElement = renderMathInElement;
 
-// Register Service Worker safely for 100% offline KaTeX font and test asset caching
-try {
-  import('virtual:pwa-register').then(({ registerSW }) => {
-    registerSW({ immediate: true });
-  }).catch(() => {
-    // Ignore SW registration errors in sandboxed iframes
-  });
-} catch (e) {
-  // Safe fallback
+// Register Service Worker only in production builds; in dev mode clean up any stale dev SWs
+if (import.meta.env.PROD) {
+  try {
+    import('virtual:pwa-register').then(({ registerSW }) => {
+      registerSW({ immediate: true });
+    }).catch(() => {
+      // Ignore SW registration errors in sandboxed iframes
+    });
+  } catch {
+    // Safe fallback
+  }
+} else if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then((registrations) => {
+    registrations.forEach((reg) => {
+      reg.unregister().catch(() => {});
+    });
+  }).catch(() => {});
 }
 
 // Clean up any malformed GitHub Pages 404 redirect paths without breaking HashRouter
 try {
   const path = window.location.pathname;
-  const match = path.match(/(\/subject\/.*|\/test\/.*|\/reports|\/recent|\/settings|\/doc-studio|\/maker)$/);
+  const match = path.match(/(\/subject\/.*|\/bank\/.*|\/test\/.*|\/reports|\/recent|\/settings|\/doc-studio|\/maker|\/qp-maker|\/weather|\/aakash)$/);
   if (match) {
     const base = path.slice(0, path.length - match[1].length);
     if (base !== path) {
@@ -32,11 +40,30 @@ try {
     }
   }
 
-  // Ensure initial cold launch opens the main dashboard (#/) instead of a stale subject route like #/subject/Botany
-  if (!sessionStorage.getItem('cbt_session_booted')) {
-    sessionStorage.setItem('cbt_session_booted', '1');
-    if (window.location.hash.startsWith('#/subject/')) {
-      window.location.hash = '#/';
+  // Ensure new sessions and server restarts/builds always boot to the main CBT Hub dashboard (#/)
+  // unless an active live exam session is genuinely open in sessionStorage.
+  const currentBootId = import.meta.env.VITE_APP_BOOT_ID || 'dev';
+  const prevBootId = sessionStorage.getItem('cbt_app_boot_id');
+  if (prevBootId !== currentBootId) {
+    sessionStorage.setItem('cbt_app_boot_id', currentBootId);
+    const currentHash = window.location.hash || '';
+    const activeExamMatch = currentHash.match(/^#\/bank\/[^/]+\/exam\/([^/?#]+)/);
+    const hasLiveQbSession = activeExamMatch
+      ? Boolean(sessionStorage.getItem(`qb_active_session_${activeExamMatch[1]}`))
+      : false;
+    const isLiveLegacyTest = currentHash.startsWith('#/test/');
+    if (
+      !hasLiveQbSession &&
+      !isLiveLegacyTest &&
+      currentHash &&
+      currentHash !== '#/' &&
+      currentHash !== '#'
+    ) {
+      window.history.replaceState(
+        null,
+        '',
+        window.location.pathname + window.location.search + '#/'
+      );
     }
   }
 } catch (e) {

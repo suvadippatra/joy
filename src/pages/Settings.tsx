@@ -1,18 +1,83 @@
-import React, { useState, useEffect, FormEvent } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Header from '../components/Header';
-import { Settings as SettingsIcon, Type, HardDrive, Trash2, RefreshCw, CheckCircle2, AlertTriangle, FolderTree, Plus, X, ChevronDown, ChevronRight, RotateCcw, Layers, Pencil, Check, Sliders } from 'lucide-react';
+import {
+  Type,
+  HardDrive,
+  Trash2,
+  RefreshCw,
+  CheckCircle2,
+  AlertTriangle,
+  FolderTree,
+  Plus,
+  X,
+  ChevronDown,
+  ChevronRight,
+  RotateCcw,
+  Layers,
+  Pencil,
+  Check,
+  Sliders,
+  Sun,
+  Moon,
+  Monitor,
+  Download,
+  Upload,
+  Archive,
+  WifiOff,
+  Sparkles,
+  Palette,
+  Database,
+} from 'lucide-react';
 import localforage from 'localforage';
+import { useTheme, ThemeMode, AppFontMode } from '../components/ThemeProvider';
 import { useSubjectCategories } from '../hooks/useSubjectCategories';
 import { useButtonDisplayMode, ButtonDisplayMode } from '../hooks/useButtonDisplayMode';
 import { QuestionBankManagerSection } from '../components/settings/QuestionBankManagerSection';
-import { clearAllCustomQuestionBankData } from '../utils/questionBankStorage';
+import { AiAndPlatformGuideSection } from '../components/settings/AiAndPlatformGuideSection';
+import {
+  clearAllCustomQuestionBankData,
+  getQuestionBankStoreSnapshot,
+  saveOfflineParsedBanksSnapshot,
+  removeOfflineParsedBanksSnapshot,
+  subscribeQuestionBankStore,
+  OfflineDataMeta,
+} from '../utils/questionBankStorage';
+import {
+  ensureBundledSheetsLoaded,
+  getAllParsedPortalBanks,
+} from '../data/questionBank/registry';
+import {
+  exportFullWebsiteBackup,
+  importFullWebsiteBackup,
+} from '../utils/siteBackupManager';
+
+type SettingsTabId = 'appearance' | 'offline' | 'database' | 'guide';
 
 export default function Settings() {
-  const [settings, setSettings] = useState({
-    useLatexFont: false
-  });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = (searchParams.get('tab') as SettingsTabId) || 'appearance';
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(
+    ['appearance', 'offline', 'database', 'guide'].includes(initialTab)
+      ? initialTab
+      : 'appearance'
+  );
+
+  const { themeMode, setTheme, fontMode, setFontMode } = useTheme();
   const { mode: buttonDisplayMode, setMode: setButtonDisplayMode } = useButtonDisplayMode();
-  
+
+  const [settings, setSettings] = useState({
+    useLatexFont: true,
+  });
+
+  // Offline Data Snapshot State
+  const [offlineMeta, setOfflineMeta] = useState<OfflineDataMeta | null>(
+    () => getQuestionBankStoreSnapshot().offlineMeta || null
+  );
+  const [isDownloadingOffline, setIsDownloadingOffline] = useState(false);
+  const [offlineFeedback, setOfflineFeedback] = useState<string | null>(null);
+
+  // Storage & Memory State
   const [memoryUsage, setMemoryUsage] = useState<string>('Calculating...');
   const [percentUsed, setPercentUsed] = useState<number>(0);
   const [cachedTestCount, setCachedTestCount] = useState<number>(0);
@@ -20,6 +85,15 @@ export default function Settings() {
   const [isCleaning, setIsCleaning] = useState(false);
   const [cleanFeedback, setCleanFeedback] = useState<string | null>(null);
   const [confirmFullReset, setConfirmFullReset] = useState(false);
+
+  // Full Website Backup & Restore State
+  const [includeHtmlInBackup, setIncludeHtmlInBackup] = useState(true);
+  const [isBackingUp, setIsBackingUp] = useState(false);
+  const [isRestoringBackup, setIsRestoringBackup] = useState(false);
+  const [backupFeedback, setBackupFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   // Subject & Category Management State
   const {
@@ -31,150 +105,39 @@ export default function Settings() {
     addCategory,
     renameCategory,
     deleteCategory,
-    resetToDefault
+    resetToDefault,
   } = useSubjectCategories();
 
   const [newSubjectInput, setNewSubjectInput] = useState('');
   const [newCategoryInputs, setNewCategoryInputs] = useState<Record<string, string>>({});
   const [expandedSubjects, setExpandedSubjects] = useState<Record<string, boolean>>({
-    'Botany': true
+    Botany: true,
   });
-  const [subjectFeedback, setSubjectFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [subjectFeedback, setSubjectFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
-  // Subject editing & non-blocking confirmation states
   const [editingSubject, setEditingSubject] = useState<string | null>(null);
   const [editSubjectValue, setEditSubjectValue] = useState('');
   const [confirmDeleteSubject, setConfirmDeleteSubject] = useState<string | null>(null);
   const [confirmResetSubjects, setConfirmResetSubjects] = useState(false);
 
-  // Category editing state
-  const [editingCategory, setEditingCategory] = useState<{ subj: string; cat: string } | null>(null);
+  const [editingCategory, setEditingCategory] = useState<{
+    subj: string;
+    cat: string;
+  } | null>(null);
   const [editCategoryValue, setEditCategoryValue] = useState('');
 
-  const toggleExpandSubject = (subj: string) => {
-    setExpandedSubjects(prev => ({ ...prev, [subj]: !prev[subj] }));
-  };
+  useEffect(() => {
+    return subscribeQuestionBankStore(() => {
+      setOfflineMeta(getQuestionBankStoreSnapshot().offlineMeta || null);
+    });
+  }, []);
 
-  const handleAddSubjectSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newSubjectInput.trim()) return;
-
-    const success = addSubject(newSubjectInput.trim());
-    if (success) {
-      setSubjectFeedback({ type: 'success', message: `Subject "${newSubjectInput.trim()}" added successfully!` });
-      setExpandedSubjects(prev => ({ ...prev, [newSubjectInput.trim()]: true }));
-      setNewSubjectInput('');
-    } else {
-      setSubjectFeedback({ type: 'error', message: `Subject "${newSubjectInput.trim()}" already exists!` });
-    }
-    setTimeout(() => setSubjectFeedback(null), 3500);
-  };
-
-  const handleStartEditSubject = (subj: string) => {
-    setEditingSubject(subj);
-    setEditSubjectValue(subj);
-    setConfirmDeleteSubject(null);
-  };
-
-  const handleSaveEditSubject = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!editingSubject) return;
-    const trimmed = editSubjectValue.trim();
-    if (!trimmed) {
-      setSubjectFeedback({ type: 'error', message: 'Subject name cannot be empty.' });
-      return;
-    }
-    if (trimmed === editingSubject) {
-      setEditingSubject(null);
-      return;
-    }
-    const success = renameSubject(editingSubject, trimmed);
-    if (success) {
-      setSubjectFeedback({ type: 'success', message: `Subject "${editingSubject}" renamed to "${trimmed}".` });
-      setExpandedSubjects(prev => {
-        const next = { ...prev };
-        if (next[editingSubject]) {
-          delete next[editingSubject];
-          next[trimmed] = true;
-        }
-        return next;
-      });
-      setEditingSubject(null);
-    } else {
-      setSubjectFeedback({ type: 'error', message: `Subject "${trimmed}" already exists.` });
-    }
-    setTimeout(() => setSubjectFeedback(null), 3500);
-  };
-
-  const handleConfirmDeleteSubject = (subj: string) => {
-    const success = deleteSubject(subj);
-    setConfirmDeleteSubject(null);
-    if (success) {
-      setSubjectFeedback({ type: 'success', message: `Subject "${subj}" removed.` });
-    } else {
-      setSubjectFeedback({ type: 'error', message: `Cannot delete the last remaining subject.` });
-    }
-    setTimeout(() => setSubjectFeedback(null), 3500);
-  };
-
-  const handleAddCategorySubmit = (subj: string, e: React.FormEvent) => {
-    e.preventDefault();
-    const catInput = newCategoryInputs[subj] || '';
-    if (!catInput.trim()) return;
-
-    const success = addCategory(subj, catInput.trim());
-    if (success) {
-      setSubjectFeedback({ type: 'success', message: `Added category "${catInput.trim()}" to ${subj}!` });
-      setNewCategoryInputs(prev => ({ ...prev, [subj]: '' }));
-    } else {
-      setSubjectFeedback({ type: 'error', message: `Category "${catInput.trim()}" already exists in ${subj}!` });
-    }
-    setTimeout(() => setSubjectFeedback(null), 3500);
-  };
-
-  const handleStartEditCategory = (subj: string, cat: string) => {
-    setEditingCategory({ subj, cat });
-    setEditCategoryValue(cat);
-  };
-
-  const handleSaveEditCategory = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!editingCategory) return;
-    const { subj, cat } = editingCategory;
-    const trimmed = editCategoryValue.trim();
-    if (!trimmed) {
-      setSubjectFeedback({ type: 'error', message: 'Category name cannot be empty.' });
-      return;
-    }
-    if (trimmed === cat) {
-      setEditingCategory(null);
-      return;
-    }
-    const success = renameCategory(subj, cat, trimmed);
-    if (success) {
-      setSubjectFeedback({ type: 'success', message: `Category renamed to "${trimmed}".` });
-      setEditingCategory(null);
-    } else {
-      setSubjectFeedback({ type: 'error', message: `Category "${trimmed}" already exists in ${subj}.` });
-    }
-    setTimeout(() => setSubjectFeedback(null), 3500);
-  };
-
-  const handleDeleteCategoryClick = (subj: string, cat: string) => {
-    const success = deleteCategory(subj, cat);
-    if (success) {
-      setSubjectFeedback({ type: 'success', message: `Category "${cat}" removed from ${subj}.` });
-    } else {
-      setSubjectFeedback({ type: 'error', message: `Each subject must keep at least 1 category.` });
-    }
-    setTimeout(() => setSubjectFeedback(null), 3500);
-  };
-
-  const handleDoResetSubjects = () => {
-    resetToDefault();
-    setConfirmResetSubjects(false);
-    setSubjectFeedback({ type: 'success', message: 'Subjects and categories restored to defaults.' });
-    setTimeout(() => setSubjectFeedback(null), 3500);
+  const handleSelectTab = (tab: SettingsTabId) => {
+    setActiveTab(tab);
+    setSearchParams({ tab }, { replace: true });
   };
 
   const refreshStorageMetrics = async () => {
@@ -183,19 +146,20 @@ export default function Settings() {
         const estimate = await navigator.storage.estimate();
         const quotaMb = ((estimate.quota || 0) / 1024 / 1024).toFixed(2);
         const usageMb = ((estimate.usage || 0) / 1024 / 1024).toFixed(2);
-        const pct = estimate.quota ? Math.min(100, Math.round(((estimate.usage || 0) / estimate.quota) * 100)) : 0;
+        const pct = estimate.quota
+          ? Math.min(100, Math.round(((estimate.usage || 0) / estimate.quota) * 100))
+          : 0;
         setMemoryUsage(`${usageMb} MB used of ${quotaMb} MB limit`);
         setPercentUsed(pct);
       } else {
         setMemoryUsage('Storage API available');
       }
 
-      // Count localforage keys
       const keys = await localforage.keys();
-      const testKeys = keys.filter(k => k.endsWith('_html'));
+      const testKeys = keys.filter((k) => k.endsWith('_html'));
       setCachedTestCount(testKeys.length);
 
-      const reports: any[] = (await localforage.getItem('cbt_reports')) || [];
+      const reports: unknown[] = (await localforage.getItem('cbt_reports')) || [];
       setReportCount(reports.length);
     } catch {
       setMemoryUsage('Unable to calculate storage');
@@ -211,14 +175,102 @@ export default function Settings() {
       setSettings(initial);
       localStorage.setItem('cbtSettings', JSON.stringify(initial));
     }
-    refreshStorageMetrics();
+    void refreshStorageMetrics();
   }, []);
 
-  const updateSetting = (key: string, value: any) => {
+  const updateSetting = (key: string, value: boolean) => {
     const updated = { ...settings, [key]: value };
     setSettings(updated);
     localStorage.setItem('cbtSettings', JSON.stringify(updated));
     window.dispatchEvent(new Event('cbt_settings_changed'));
+  };
+
+  const handleDownloadOfflineData = async () => {
+    setIsDownloadingOffline(true);
+    setOfflineFeedback(null);
+    try {
+      await ensureBundledSheetsLoaded();
+      const allBanks = getAllParsedPortalBanks();
+      const snapshotMap: Record<string, (typeof allBanks)[number]> = {};
+      let totalQs = 0;
+      for (const b of allBanks) {
+        snapshotMap[b.portal.id] = b;
+        totalQs += b.questions.length;
+      }
+      const approxBytes = JSON.stringify(snapshotMap).length;
+      const meta = await saveOfflineParsedBanksSnapshot(snapshotMap, totalQs, approxBytes);
+      setOfflineMeta(meta);
+      await refreshStorageMetrics();
+      setOfflineFeedback(
+        `Offline Data Ready! Cached ${totalQs} questions, SVG diagrams, and Base64 figures in IndexedDB.`
+      );
+    } catch (err) {
+      console.error('Failed to build offline snapshot:', err);
+      setOfflineFeedback('Failed to cache offline data. Please check browser storage.');
+    } finally {
+      setIsDownloadingOffline(false);
+      setTimeout(() => setOfflineFeedback(null), 5000);
+    }
+  };
+
+  const handleRemoveOfflineSnapshot = async () => {
+    setIsDownloadingOffline(true);
+    setOfflineFeedback(null);
+    try {
+      await removeOfflineParsedBanksSnapshot();
+      setOfflineMeta(null);
+      await refreshStorageMetrics();
+      setOfflineFeedback('Removed pre-cached offline snapshot. Switched back to on-demand lazy loading.');
+    } catch {
+      setOfflineFeedback('Failed to remove offline snapshot.');
+    } finally {
+      setIsDownloadingOffline(false);
+      setTimeout(() => setOfflineFeedback(null), 4000);
+    }
+  };
+
+  const handleExportBackup = async () => {
+    setIsBackingUp(true);
+    setBackupFeedback(null);
+    try {
+      await exportFullWebsiteBackup(includeHtmlInBackup);
+      setBackupFeedback({
+        type: 'success',
+        message: 'Backup file downloaded. Keep it safe to restore your history and tests anytime.',
+      });
+    } catch {
+      setBackupFeedback({
+        type: 'error',
+        message: 'Failed to export website backup.',
+      });
+    } finally {
+      setIsBackingUp(false);
+      setTimeout(() => setBackupFeedback(null), 5000);
+    }
+  };
+
+  const handleImportBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setIsRestoringBackup(true);
+    setBackupFeedback(null);
+    try {
+      const summary = await importFullWebsiteBackup(file);
+      await refreshStorageMetrics();
+      setBackupFeedback({
+        type: 'success',
+        message: `Restored ${summary.historyAttemptsRestored} exam history records, ${summary.reportsRestored} reports, ${summary.importedTestsRestored} imported tests, and ${summary.customSheetsRestored} custom sheets.`,
+      });
+    } catch {
+      setBackupFeedback({
+        type: 'error',
+        message: 'Failed to restore backup. Please select a valid backup (.json or .txt) file.',
+      });
+    } finally {
+      setIsRestoringBackup(false);
+      setTimeout(() => setBackupFeedback(null), 6000);
+    }
   };
 
   const handleClearCachedTests = async () => {
@@ -226,12 +278,14 @@ export default function Settings() {
     setCleanFeedback(null);
     try {
       const keys = await localforage.keys();
-      const testKeys = keys.filter(k => k.endsWith('_html'));
+      const testKeys = keys.filter((k) => k.endsWith('_html'));
       for (const k of testKeys) {
         await localforage.removeItem(k);
       }
       await refreshStorageMetrics();
-      setCleanFeedback(`Successfully removed ${testKeys.length} cached test files from local memory.`);
+      setCleanFeedback(
+        `Removed ${testKeys.length} cached HTML test files from local memory.`
+      );
     } catch {
       setCleanFeedback('Failed to clean cached tests.');
     } finally {
@@ -255,8 +309,9 @@ export default function Settings() {
           await caches.delete(name);
         }
       }
+      setOfflineMeta(null);
       await refreshStorageMetrics();
-      setCleanFeedback('All local application cache and IndexedDB memory cleared successfully.');
+      setCleanFeedback('All local application cache and IndexedDB memory cleared.');
     } catch {
       setCleanFeedback('Failed to perform full memory wipe.');
     } finally {
@@ -265,386 +320,582 @@ export default function Settings() {
     }
   };
 
+  const toggleExpandSubject = (subj: string) => {
+    setExpandedSubjects((prev) => ({ ...prev, [subj]: !prev[subj] }));
+  };
+
+  const handleAddSubjectSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newSubjectInput.trim()) return;
+    const success = addSubject(newSubjectInput.trim());
+    if (success) {
+      setSubjectFeedback({
+        type: 'success',
+        message: `Subject "${newSubjectInput.trim()}" added.`,
+      });
+      setExpandedSubjects((prev) => ({ ...prev, [newSubjectInput.trim()]: true }));
+      setNewSubjectInput('');
+    } else {
+      setSubjectFeedback({
+        type: 'error',
+        message: `Subject "${newSubjectInput.trim()}" already exists.`,
+      });
+    }
+    setTimeout(() => setSubjectFeedback(null), 3500);
+  };
+
+  const handleStartEditSubject = (subj: string) => {
+    setEditingSubject(subj);
+    setEditSubjectValue(subj);
+    setConfirmDeleteSubject(null);
+  };
+
+  const handleSaveEditSubject = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!editingSubject) return;
+    const trimmed = editSubjectValue.trim();
+    if (!trimmed) return;
+    if (trimmed === editingSubject) {
+      setEditingSubject(null);
+      return;
+    }
+    const success = renameSubject(editingSubject, trimmed);
+    if (success) {
+      setSubjectFeedback({
+        type: 'success',
+        message: `Renamed "${editingSubject}" to "${trimmed}".`,
+      });
+      setExpandedSubjects((prev) => {
+        const next = { ...prev };
+        if (next[editingSubject]) {
+          delete next[editingSubject];
+          next[trimmed] = true;
+        }
+        return next;
+      });
+      setEditingSubject(null);
+    } else {
+      setSubjectFeedback({
+        type: 'error',
+        message: `Subject "${trimmed}" already exists.`,
+      });
+    }
+    setTimeout(() => setSubjectFeedback(null), 3500);
+  };
+
+  const handleConfirmDeleteSubject = (subj: string) => {
+    const success = deleteSubject(subj);
+    setConfirmDeleteSubject(null);
+    if (success) {
+      setSubjectFeedback({ type: 'success', message: `Subject "${subj}" removed.` });
+    } else {
+      setSubjectFeedback({
+        type: 'error',
+        message: 'Cannot delete the last remaining subject.',
+      });
+    }
+    setTimeout(() => setSubjectFeedback(null), 3500);
+  };
+
+  const handleAddCategorySubmit = (subj: string, e: React.FormEvent) => {
+    e.preventDefault();
+    const catInput = newCategoryInputs[subj] || '';
+    if (!catInput.trim()) return;
+    const success = addCategory(subj, catInput.trim());
+    if (success) {
+      setSubjectFeedback({
+        type: 'success',
+        message: `Added category "${catInput.trim()}" to ${subj}.`,
+      });
+      setNewCategoryInputs((prev) => ({ ...prev, [subj]: '' }));
+    } else {
+      setSubjectFeedback({
+        type: 'error',
+        message: `Category "${catInput.trim()}" already exists in ${subj}.`,
+      });
+    }
+    setTimeout(() => setSubjectFeedback(null), 3500);
+  };
+
+  const handleStartEditCategory = (subj: string, cat: string) => {
+    setEditingCategory({ subj, cat });
+    setEditCategoryValue(cat);
+  };
+
+  const handleSaveEditCategory = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!editingCategory) return;
+    const { subj, cat } = editingCategory;
+    const trimmed = editCategoryValue.trim();
+    if (!trimmed) return;
+    if (trimmed === cat) {
+      setEditingCategory(null);
+      return;
+    }
+    const success = renameCategory(subj, cat, trimmed);
+    if (success) {
+      setSubjectFeedback({
+        type: 'success',
+        message: `Category renamed to "${trimmed}".`,
+      });
+      setEditingCategory(null);
+    } else {
+      setSubjectFeedback({
+        type: 'error',
+        message: `Category "${trimmed}" already exists in ${subj}.`,
+      });
+    }
+    setTimeout(() => setSubjectFeedback(null), 3500);
+  };
+
+  const handleDeleteCategoryClick = (subj: string, cat: string) => {
+    const success = deleteCategory(subj, cat);
+    if (success) {
+      setSubjectFeedback({
+        type: 'success',
+        message: `Category "${cat}" removed from ${subj}.`,
+      });
+    } else {
+      setSubjectFeedback({
+        type: 'error',
+        message: 'Each subject must keep at least 1 category.',
+      });
+    }
+    setTimeout(() => setSubjectFeedback(null), 3500);
+  };
+
+  const handleDoResetSubjects = () => {
+    resetToDefault();
+    setConfirmResetSubjects(false);
+    setSubjectFeedback({
+      type: 'success',
+      message: 'Subjects and categories restored to defaults.',
+    });
+    setTimeout(() => setSubjectFeedback(null), 3500);
+  };
+
+  const TABS: { id: SettingsTabId; label: string; icon: React.ReactNode }[] = [
+    { id: 'appearance', label: 'Appearance & Fonts', icon: <Palette className="w-4 h-4" /> },
+    { id: 'offline', label: 'Offline & Storage', icon: <WifiOff className="w-4 h-4" /> },
+    { id: 'database', label: 'Subjects & Database', icon: <Database className="w-4 h-4" /> },
+    { id: 'guide', label: 'AI & Button Guide', icon: <Sparkles className="w-4 h-4" /> },
+  ];
+
   return (
     <div className="flex-1 bg-transparent transition-colors">
       <Header title="Settings" showBack />
-      
-      <main className="max-w-2xl mx-auto p-4 sm:p-6 lg:p-8 space-y-8 animate-fade-in">
 
-        {/* Question Bank .txt Database & Secure Image/GIF Manager */}
-        <QuestionBankManagerSection />
-
-        {/* Subjects & Categories Management Card */}
-        <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-          <div className="p-4 sm:p-6 border-b border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                <FolderTree className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                Subjects & Categories
-              </h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Add custom subjects and organize the test categories available within each subject.
-              </p>
-            </div>
-            {confirmResetSubjects ? (
-              <div className="flex items-center gap-1.5 p-1 bg-red-50 dark:bg-red-950/40 rounded-lg border border-red-200 dark:border-red-800">
-                <span className="text-xs text-red-600 dark:text-red-400 font-medium px-1">Reset all?</span>
-                <button
-                  type="button"
-                  onClick={handleDoResetSubjects}
-                  className="px-2 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-semibold"
-                >
-                  Yes, Reset
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmResetSubjects(false)}
-                  className="px-2 py-1 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded text-xs font-semibold"
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : (
+      <main className="max-w-4xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-5">
+        {/* Clean Minimalist Tab Bar */}
+        <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto no-scrollbar">
+          {TABS.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
               <button
+                key={tab.id}
                 type="button"
-                onClick={() => setConfirmResetSubjects(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors border border-slate-200 dark:border-slate-700"
-                title="Reset all subjects & categories to default"
+                onClick={() => handleSelectTab(tab.id)}
+                className={`flex-1 min-w-fit inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
+                  isActive
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset Defaults</span>
+                {tab.icon}
+                <span>{tab.label}</span>
               </button>
-            )}
-          </div>
+            );
+          })}
+        </div>
 
-          <div className="p-4 sm:p-6 space-y-5">
-            {/* Feedback alert */}
-            {subjectFeedback && (
-              <div className={`flex items-center gap-2 p-3 rounded-xl text-xs sm:text-sm animate-in fade-in ${
-                subjectFeedback.type === 'success'
-                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300'
-              }`}>
-                {subjectFeedback.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
-                <span>{subjectFeedback.message}</span>
+        {/* TAB 1: APPEARANCE & FONTS */}
+        {activeTab === 'appearance' && (
+          <div className="space-y-4">
+            {/* Theme Mode Switcher: Day / Night / Auto */}
+            <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <Sun className="w-4 h-4 text-amber-500" />
+                  <span>Theme Mode (Day / Night / Auto)</span>
+                </h2>
               </div>
-            )}
 
-            {/* Add New Subject Form */}
-            <form onSubmit={handleAddSubjectSubmit} className="flex gap-2">
-              <input
-                type="text"
-                value={newSubjectInput}
-                onChange={(e) => setNewSubjectInput(e.target.value)}
-                placeholder="New subject name (e.g. Mathematics, English, Botany)..."
-                className="flex-1 px-3.5 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800 dark:text-slate-100"
-              />
-              <button
-                type="submit"
-                disabled={!newSubjectInput.trim()}
-                className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors shadow-sm whitespace-nowrap"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Subject</span>
-              </button>
-            </form>
-
-            {/* Subjects List */}
-            <div className="space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                Configured Subjects ({subjects.length})
-              </h3>
-              
-              <div className="divide-y divide-slate-100 dark:divide-slate-700/60 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden bg-slate-50/30 dark:bg-slate-900/30">
-                {subjects.map((subj) => {
-                  const isExpanded = !!expandedSubjects[subj];
-                  const cats = subjectMap[subj] || ['Kattar Tests', 'Practice Sets'];
-                  const isEditingThisSubject = editingSubject === subj;
-                  const isConfirmingDelete = confirmDeleteSubject === subj;
-
+              <div className="grid grid-cols-3 gap-2.5">
+                {(
+                  [
+                    { id: 'light' as ThemeMode, label: 'Day (Light)', icon: <Sun className="w-4 h-4" /> },
+                    { id: 'dark' as ThemeMode, label: 'Night (Dark)', icon: <Moon className="w-4 h-4" /> },
+                    { id: 'system' as ThemeMode, label: 'Auto (System)', icon: <Monitor className="w-4 h-4" /> },
+                  ] as const
+                ).map((item) => {
+                  const active = themeMode === item.id;
                   return (
-                    <div key={subj} className="transition-colors">
-                      {/* Subject Row Header */}
-                      {isEditingThisSubject ? (
-                        <div className="flex items-center justify-between p-3 sm:p-3.5 bg-blue-50/50 dark:bg-blue-950/20 border-b border-blue-100 dark:border-blue-900/40">
-                          <form onSubmit={handleSaveEditSubject} className="flex items-center gap-2 flex-1 min-w-0">
-                            <input
-                              type="text"
-                              value={editSubjectValue}
-                              onChange={(e) => setEditSubjectValue(e.target.value)}
-                              className="flex-1 px-3 py-1.5 text-sm bg-white dark:bg-slate-900 border border-blue-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold text-slate-800 dark:text-slate-100"
-                              placeholder="Subject name"
-                              autoFocus
-                            />
-                            <button
-                              type="submit"
-                              className="p-1.5 text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors"
-                              title="Save rename"
-                            >
-                              <Check size={16} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingSubject(null)}
-                              className="p-1.5 text-slate-600 dark:text-slate-300 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 rounded-lg transition-colors"
-                              title="Cancel"
-                            >
-                              <X size={16} />
-                            </button>
-                          </form>
-                        </div>
-                      ) : isConfirmingDelete ? (
-                        <div className="flex items-center justify-between p-3 sm:p-3.5 bg-red-50/60 dark:bg-red-950/30 border-b border-red-100 dark:border-red-900/40">
-                          <span className="text-xs sm:text-sm font-semibold text-red-700 dark:text-red-300 truncate">
-                            Delete "{subj}" and all categories?
-                          </span>
-                          <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                            <button
-                              type="button"
-                              onClick={() => handleConfirmDeleteSubject(subj)}
-                              className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
-                            >
-                              Delete
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteSubject(null)}
-                              className="px-2.5 py-1 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-semibold transition-colors"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex items-center justify-between p-3 sm:p-3.5 hover:bg-slate-100/50 dark:hover:bg-slate-800/50 transition-colors">
-                          <button
-                            type="button"
-                            onClick={() => toggleExpandSubject(subj)}
-                            className="flex items-center gap-2.5 flex-1 min-w-0 text-left"
-                          >
-                            <div className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
-                              {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                            </div>
-                            <span className="font-bold text-sm sm:text-base text-slate-800 dark:text-slate-100 truncate">
-                              {subj}
-                            </span>
-                            <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 shrink-0">
-                              {cats.length} {cats.length === 1 ? 'category' : 'categories'}
-                            </span>
-                          </button>
-
-                          <div className="flex items-center gap-1 shrink-0 ml-2">
-                            <button
-                              type="button"
-                              onClick={() => handleStartEditSubject(subj)}
-                              className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950/30 transition-colors"
-                              title={`Rename subject ${subj}`}
-                            >
-                              <Pencil size={15} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteSubject(subj)}
-                              disabled={subjects.length <= 1}
-                              className="p-1.5 text-slate-400 hover:text-red-500 dark:hover:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors disabled:opacity-30"
-                              title={`Delete subject ${subj}`}
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Expanded Categories Panel */}
-                      {isExpanded && (
-                        <div className="px-3.5 pb-4 pt-1 bg-white/60 dark:bg-slate-800/40 space-y-3 border-t border-slate-100 dark:border-slate-800">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                              <Layers size={13} />
-                              Categories in {subj}:
-                            </span>
-                          </div>
-
-                          {/* Category Chips */}
-                          <div className="flex flex-wrap gap-2">
-                            {cats.map((cat) => {
-                              const isEditingCat = editingCategory?.subj === subj && editingCategory?.cat === cat;
-                              if (isEditingCat) {
-                                return (
-                                  <form
-                                    key={cat}
-                                    onSubmit={handleSaveEditCategory}
-                                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-300 dark:border-blue-700"
-                                  >
-                                    <input
-                                      type="text"
-                                      value={editCategoryValue}
-                                      onChange={(e) => setEditCategoryValue(e.target.value)}
-                                      className="px-2 py-0.5 text-xs bg-white dark:bg-slate-900 border border-blue-400 rounded focus:outline-none text-slate-800 dark:text-slate-100 w-28 sm:w-36"
-                                      autoFocus
-                                    />
-                                    <button
-                                      type="submit"
-                                      className="p-0.5 text-emerald-600 hover:text-emerald-700"
-                                      title="Save"
-                                    >
-                                      <Check size={14} />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setEditingCategory(null)}
-                                      className="p-0.5 text-slate-400 hover:text-slate-600"
-                                      title="Cancel"
-                                    >
-                                      <X size={14} />
-                                    </button>
-                                  </form>
-                                );
-                              }
-
-                              return (
-                                <div
-                                  key={cat}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-700/80 border border-slate-200 dark:border-slate-600 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 group"
-                                >
-                                  <span>{cat}</span>
-                                  <div className="flex items-center gap-0.5 ml-0.5 opacity-60 group-hover:opacity-100 transition-opacity">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleStartEditCategory(subj, cat)}
-                                      className="p-0.5 rounded-full text-slate-400 hover:text-blue-600 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors"
-                                      title={`Rename ${cat}`}
-                                    >
-                                      <Pencil size={12} />
-                                    </button>
-                                    {cats.length > 1 && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeleteCategoryClick(subj, cat)}
-                                        className="p-0.5 rounded-full text-slate-400 hover:text-red-500 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
-                                        title={`Remove ${cat} from ${subj}`}
-                                      >
-                                        <X size={13} />
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-
-                          {/* Add Category to this Subject Form */}
-                          <form
-                            onSubmit={(e) => handleAddCategorySubmit(subj, e)}
-                            className="flex gap-2 pt-1"
-                          >
-                            <input
-                              type="text"
-                              value={newCategoryInputs[subj] || ''}
-                              onChange={(e) =>
-                                setNewCategoryInputs((prev) => ({
-                                  ...prev,
-                                  [subj]: e.target.value,
-                                }))
-                              }
-                              placeholder={`Add category to ${subj} (e.g. Chapterwise, Mock Test)...`}
-                              className="flex-1 px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-100"
-                            />
-                            <button
-                              type="submit"
-                              disabled={!(newCategoryInputs[subj] || '').trim()}
-                              className="px-3 py-1.5 bg-blue-50 dark:bg-blue-900/30 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-600 dark:text-blue-400 disabled:opacity-40 rounded-lg text-xs font-semibold transition-colors border border-blue-200 dark:border-blue-800 whitespace-nowrap"
-                            >
-                              + Add
-                            </button>
-                          </form>
-                        </div>
-                      )}
-                    </div>
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setTheme(item.id)}
+                      className={`flex items-center justify-center gap-2 px-3 py-3 rounded-xl border text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                        active
+                          ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 ring-1 ring-blue-600/20'
+                          : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 hover:border-blue-400'
+                      }`}
+                    >
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </button>
                   );
                 })}
               </div>
-            </div>
-          </div>
-        </div>
+            </section>
 
-        <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-          <div className="p-4 sm:p-6 border-b border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
-            <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-              <SettingsIcon className="w-5 h-5 text-indigo-500" />
-              Test Engine Tuning
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Customize how Computer Based Tests are rendered and interacted with.
-            </p>
+            {/* Global Typography Selector: Normal, Bold, Premium LaTeX */}
+            <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+              <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Type className="w-4 h-4 text-indigo-500" />
+                <span>Application Text Font</span>
+              </h2>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {(
+                  [
+                    {
+                      id: 'normal' as AppFontMode,
+                      label: 'Normal Text Font',
+                      sample: 'Clean Sans-Serif (Default)',
+                      className: 'font-sans font-normal',
+                    },
+                    {
+                      id: 'bold' as AppFontMode,
+                      label: 'Bold Text Font',
+                      sample: 'High-Contrast Medium/Bold',
+                      className: 'font-sans font-bold',
+                    },
+                    {
+                      id: 'latex-premium' as AppFontMode,
+                      label: 'Premium Academic Serif',
+                      sample: 'KaTeX Computer Modern Serif',
+                      className: 'font-serif',
+                    },
+                  ] as const
+                ).map((item) => {
+                  const active = fontMode === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setFontMode(item.id);
+                        if (item.id === 'latex-premium' && !settings.useLatexFont) {
+                          updateSetting('useLatexFont', true);
+                        }
+                      }}
+                      className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                        active
+                          ? 'border-blue-600 bg-blue-50/90 dark:bg-blue-950/50 ring-1 ring-blue-600/20'
+                          : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-blue-400'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1 text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-100">
+                        <span>{item.label}</span>
+                        {active && (
+                          <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                        )}
+                      </div>
+                      <div className={`text-xs text-slate-500 dark:text-slate-400 mt-1 ${item.className}`}>
+                        {item.sample}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Sandboxed HTML Exam LaTeX Font Bridge Toggle */}
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
+                <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
+                  Inject Offline LaTeX Fonts into HTML Exam Viewers
+                </span>
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    className="sr-only peer"
+                    checked={settings.useLatexFont}
+                    onChange={(e) => updateSetting('useLatexFont', e.target.checked)}
+                  />
+                  <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600" />
+                </label>
+              </div>
+            </section>
+
+            {/* Toolbar Button Display Mode */}
+            <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3">
+              <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Sliders className="w-4 h-4 text-blue-500" />
+                <span>Studio Toolbar Button Display</span>
+              </h2>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {(
+                  [
+                    {
+                      id: 'smart' as ButtonDisplayMode,
+                      title: 'Smart Active-Label',
+                    },
+                    {
+                      id: 'icon-only' as ButtonDisplayMode,
+                      title: 'Icons Only',
+                    },
+                    {
+                      id: 'icon-text' as ButtonDisplayMode,
+                      title: 'Icons + Text Always',
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const active = buttonDisplayMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setButtonDisplayMode(opt.id)}
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                        active
+                          ? 'bg-blue-50/90 dark:bg-blue-950/50 border-blue-600 text-blue-700 dark:text-blue-300'
+                          : 'bg-slate-50/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 hover:border-blue-400'
+                      }`}
+                    >
+                      <span className="text-xs sm:text-sm font-extrabold">{opt.title}</span>
+                      {active && (
+                        <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
           </div>
-          
-          <div className="p-4 sm:p-6 space-y-6">
-            
-            {/* Storage & Memory Cleanup Info */}
-            <div className="space-y-4">
+        )}
+
+        {/* TAB 2: OFFLINE DATA & STORAGE */}
+        {activeTab === 'offline' && (
+          <div className="space-y-4">
+            {/* Offline Data Mode Card */}
+            <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                      offlineMeta?.enabled
+                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                        : 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
+                    }`}
+                  >
+                    <Download className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100">
+                      Offline Question Bank Mode
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {offlineMeta?.enabled
+                        ? `Cached ${offlineMeta.totalQuestions} questions (${(
+                            offlineMeta.sizeBytesApprox / 1024
+                          ).toFixed(0)} KB) on ${new Date(
+                            offlineMeta.cachedAt
+                          ).toLocaleDateString()}`
+                        : 'By default, sheets lazy-load on demand for fast startup. Click below to cache all data for offline use.'}
+                    </p>
+                  </div>
+                </div>
+
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold w-fit ${
+                    offlineMeta?.enabled
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      offlineMeta?.enabled ? 'bg-emerald-500' : 'bg-blue-500'
+                    }`}
+                  />
+                  {offlineMeta?.enabled ? 'Offline Ready' : 'On-Demand Lazy Mode'}
+                </span>
+              </div>
+
+              {offlineFeedback && (
+                <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs sm:text-sm text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{offlineFeedback}</span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={isDownloadingOffline}
+                  onClick={() => void handleDownloadOfflineData()}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition-colors shadow-xs cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>
+                    {isDownloadingOffline
+                      ? 'Caching All Sheets...'
+                      : offlineMeta?.enabled
+                      ? 'Refresh Offline Data Cache'
+                      : 'Download All Data for Offline Use'}
+                  </span>
+                </button>
+
+                {offlineMeta?.enabled && (
+                  <button
+                    type="button"
+                    disabled={isDownloadingOffline}
+                    onClick={() => void handleRemoveOfflineSnapshot()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-rose-400 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Switch to Lazy Mode</span>
+                  </button>
+                )}
+              </div>
+            </section>
+
+            {/* Website Data Backup & Restore (Export / Import System) */}
+            <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                  <Archive className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100">
+                    Backup &amp; Restore Website Data
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Export exam history (compact text format), previous tests, reports, imported CBT files, and custom question sheets, or import a backup anytime.
+                  </p>
+                </div>
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={includeHtmlInBackup}
+                  onChange={(e) => setIncludeHtmlInBackup(e.target.checked)}
+                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span>Include imported HTML test files in backup</span>
+              </label>
+
+              {backupFeedback && (
+                <div
+                  className={`flex items-center gap-2 p-3 rounded-xl border text-xs sm:text-sm ${
+                    backupFeedback.type === 'success'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300'
+                  }`}
+                >
+                  {backupFeedback.type === 'success' ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>{backupFeedback.message}</span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={isBackingUp || isRestoringBackup}
+                  onClick={() => void handleExportBackup()}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition-colors shadow-xs cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>{isBackingUp ? 'Preparing Backup...' : 'Download Data Backup'}</span>
+                </button>
+
+                <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-indigo-400 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-bold transition-colors cursor-pointer">
+                  <Upload className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  <span>{isRestoringBackup ? 'Restoring...' : 'Import Backup File'}</span>
+                  <input
+                    type="file"
+                    accept=".json,.txt,application/json,text/plain"
+                    onChange={(e) => void handleImportBackupFile(e)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </section>
+
+            {/* Local Memory & Storage Cleanup Card */}
+            <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 space-y-4">
               <div className="flex items-start justify-between gap-4">
-                <div className="flex gap-3">
-                  <div className="p-2 bg-emerald-50 dark:bg-emerald-900/30 rounded-lg text-emerald-600 dark:text-emerald-400 shrink-0 h-min">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                     <HardDrive className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="font-medium text-slate-800 dark:text-slate-200">Local Memory & Storage</h3>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                    <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100">
+                      Local Memory &amp; Storage
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       {memoryUsage}
                     </p>
-                    <div className="flex flex-wrap gap-2 mt-2">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-                        {cachedTestCount} cached tests
-                      </span>
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-                        {reportCount} exam reports
-                      </span>
-                    </div>
                   </div>
                 </div>
+
                 <button
                   type="button"
-                  onClick={refreshStorageMetrics}
-                  className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                  onClick={() => void refreshStorageMetrics()}
+                  className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                   title="Recalculate Storage"
                 >
                   <RefreshCw className="w-4 h-4" />
                 </button>
               </div>
 
-              {/* Progress bar */}
-              <div className="w-full bg-slate-100 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
-                <div 
+              <div className="flex flex-wrap gap-2">
+                <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                  {cachedTestCount} cached HTML tests
+                </span>
+                <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                  {reportCount} exam reports
+                </span>
+              </div>
+
+              <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+                <div
                   className="bg-emerald-500 h-full rounded-full transition-all duration-300"
                   style={{ width: `${Math.max(2, percentUsed)}%` }}
                 />
               </div>
 
               {cleanFeedback && (
-                <div className="flex items-center gap-2 p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs sm:text-sm text-emerald-700 dark:text-emerald-300 animate-in fade-in">
+                <div className="flex items-center gap-2 p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs sm:text-sm text-emerald-700 dark:text-emerald-300">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>{cleanFeedback}</span>
                 </div>
               )}
 
-              {/* Cleanup Actions */}
               <div className="flex flex-col sm:flex-row gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={handleClearCachedTests}
+                  onClick={() => void handleClearCachedTests()}
                   disabled={isCleaning || cachedTestCount === 0}
-                  className="flex items-center justify-center gap-2 px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition-colors disabled:opacity-50"
+                  className="flex items-center justify-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors disabled:opacity-50"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Clean Cached Test Files</span>
                 </button>
+
                 {confirmFullReset ? (
                   <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800">
-                    <span className="text-xs font-bold text-red-700 dark:text-red-300">Wipe all offline data?</span>
+                    <span className="text-xs font-bold text-red-700 dark:text-red-300">
+                      Wipe all local data?
+                    </span>
                     <button
                       type="button"
-                      onClick={handleClearAllStorage}
+                      onClick={() => void handleClearAllStorage()}
                       className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
                     >
                       Yes, Wipe
@@ -662,176 +913,295 @@ export default function Settings() {
                     type="button"
                     onClick={() => setConfirmFullReset(true)}
                     disabled={isCleaning}
-                    className="flex items-center justify-center gap-2 px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/50 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/50 transition-colors disabled:opacity-50"
+                    className="flex items-center justify-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-red-50 dark:bg-red-950/40 hover:bg-red-100 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/50 transition-colors disabled:opacity-50"
                   >
                     <AlertTriangle className="w-3.5 h-3.5" />
                     <span>Full Memory Reset</span>
                   </button>
                 )}
               </div>
-            </div>
+            </section>
+          </div>
+        )}
 
-            <hr className="border-slate-100 dark:border-slate-700" />
+        {/* TAB 3: SUBJECTS & DATABASE */}
+        {activeTab === 'database' && (
+          <div className="space-y-5">
+            <QuestionBankManagerSection />
 
-            {/* Font Toggle */}
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex gap-3">
-                <div className="p-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg text-indigo-600 dark:text-indigo-400 shrink-0 h-min">
-                  <Type className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-medium text-slate-800 dark:text-slate-200">Use LaTeX Fonts</h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                    Applies genuine LaTeX typography (KaTeX Computer Modern Main, KaTeX Math, KaTeX Sans) with pre-cached offline Base64 WOFF2 font bridging across all sandboxed HTML exam viewers and editors.
-                  </p>
-                </div>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
-                <input 
-                  type="checkbox" 
-                  className="sr-only peer"
-                  checked={settings.useLatexFont}
-                  onChange={(e) => updateSetting('useLatexFont', e.target.checked)}
-                />
-                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 dark:peer-focus:ring-indigo-800 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-indigo-600"></div>
-              </label>
-            </div>
+            {/* 12th Level Subjects & Categories Management Card */}
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <FolderTree className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <span>12th Level Subjects &amp; Categories</span>
+                </h2>
 
-            <hr className="border-slate-100 dark:border-slate-700" />
-
-            {/* Toolbar Button Display Mode */}
-            <div className="space-y-3">
-              <div className="flex gap-3">
-                <div className="p-2 bg-blue-50 dark:bg-blue-900/30 rounded-lg text-blue-600 dark:text-blue-400 shrink-0 h-min">
-                  <Sliders className="w-5 h-5" />
-                </div>
-                <div className="flex-1">
-                  <h3 className="font-medium text-slate-800 dark:text-slate-200">Toolbar Button Preview Mode</h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                    Controls how buttons and segmented groups are displayed in Document Studio and CBT Creation Studio. By default (<strong>Smart Active-Label</strong>), toolbars show compact icons only, while the currently selected option in a group expands slightly to display both its icon and text label.
-                  </p>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-3">
-                    {([
-                      {
-                        id: 'smart' as ButtonDisplayMode,
-                        title: 'Smart Active-Label (Default)',
-                        desc: 'Icons by default; active button in a group shows Icon + Text slightly larger'
-                      },
-                      {
-                        id: 'icon-only' as ButtonDisplayMode,
-                        title: 'Icons Only',
-                        desc: 'Ultra-compact icon-only buttons across all toolbars and question cards'
-                      },
-                      {
-                        id: 'icon-text' as ButtonDisplayMode,
-                        title: 'Icons + Text Always',
-                        desc: 'Shows text labels on all grouped buttons and enables the extra math snippet bar'
-                      }
-                    ]).map(opt => {
-                      const active = buttonDisplayMode === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setButtonDisplayMode(opt.id)}
-                          className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                            active
-                              ? 'bg-blue-50/90 dark:bg-blue-950/50 border-blue-500 ring-2 ring-blue-500/20'
-                              : 'bg-slate-50/60 dark:bg-slate-900/50 border-slate-200 dark:border-slate-700 hover:border-slate-300'
-                          }`}
-                        >
-                          <div className="text-xs font-extrabold text-slate-900 dark:text-slate-100 flex items-center justify-between gap-1">
-                            <span>{opt.title}</span>
-                            {active && <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />}
-                          </div>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
-                            {opt.desc}
-                          </p>
-                        </button>
-                      );
-                    })}
+                {confirmResetSubjects ? (
+                  <div className="flex items-center gap-1.5 p-1 bg-red-50 dark:bg-red-950/40 rounded-lg border border-red-200 dark:border-red-800">
+                    <span className="text-xs text-red-600 dark:text-red-400 font-medium px-1">
+                      Reset all?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleDoResetSubjects}
+                      className="px-2 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-semibold"
+                    >
+                      Yes
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmResetSubjects(false)}
+                      className="px-2 py-1 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded text-xs font-semibold"
+                    >
+                      Cancel
+                    </button>
                   </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmResetSubjects(true)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors border border-slate-200 dark:border-slate-700"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset Defaults</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="p-4 sm:p-5 space-y-4">
+                {subjectFeedback && (
+                  <div
+                    className={`flex items-center gap-2 p-3 rounded-xl text-xs sm:text-sm ${
+                      subjectFeedback.type === 'success'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300'
+                    }`}
+                  >
+                    {subjectFeedback.type === 'success' ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <AlertTriangle className="w-4 h-4 shrink-0" />
+                    )}
+                    <span>{subjectFeedback.message}</span>
+                  </div>
+                )}
+
+                <form onSubmit={handleAddSubjectSubmit} className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newSubjectInput}
+                    onChange={(e) => setNewSubjectInput(e.target.value)}
+                    placeholder="New subject name (e.g. Mathematics, Botany)..."
+                    className="flex-1 px-3.5 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800 dark:text-slate-100"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!newSubjectInput.trim()}
+                    className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Add Subject</span>
+                  </button>
+                </form>
+
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                  {subjects.map((subj) => {
+                    const isExpanded = Boolean(expandedSubjects[subj]);
+                    const cats = subjectMap[subj] || ['Kattar Tests', 'Practice Sets'];
+                    const isEditingThisSubject = editingSubject === subj;
+                    const isConfirmingDelete = confirmDeleteSubject === subj;
+
+                    return (
+                      <div key={subj}>
+                        {isEditingThisSubject ? (
+                          <div className="flex items-center justify-between p-3 bg-blue-50/50 dark:bg-blue-950/20">
+                            <form
+                              onSubmit={handleSaveEditSubject}
+                              className="flex items-center gap-2 flex-1 min-w-0"
+                            >
+                              <input
+                                type="text"
+                                value={editSubjectValue}
+                                onChange={(e) => setEditSubjectValue(e.target.value)}
+                                className="flex-1 px-3 py-1.5 text-sm bg-white dark:bg-slate-900 border border-blue-400 rounded-lg focus:outline-none font-semibold text-slate-800 dark:text-slate-100"
+                                autoFocus
+                              />
+                              <button
+                                type="submit"
+                                className="p-1.5 text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg"
+                              >
+                                <Check size={16} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingSubject(null)}
+                                className="p-1.5 text-slate-600 dark:text-slate-300 bg-slate-200 dark:bg-slate-700 rounded-lg"
+                              >
+                                <X size={16} />
+                              </button>
+                            </form>
+                          </div>
+                        ) : isConfirmingDelete ? (
+                          <div className="flex items-center justify-between p-3 bg-red-50/60 dark:bg-red-950/30">
+                            <span className="text-xs sm:text-sm font-semibold text-red-700 dark:text-red-300 truncate">
+                              Delete &ldquo;{subj}&rdquo;?
+                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                              <button
+                                type="button"
+                                onClick={() => handleConfirmDeleteSubject(subj)}
+                                className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold"
+                              >
+                                Delete
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteSubject(null)}
+                                className="px-2.5 py-1 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-semibold"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-between p-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                            <button
+                              type="button"
+                              onClick={() => toggleExpandSubject(subj)}
+                              className="flex items-center gap-2 flex-1 min-w-0 text-left"
+                            >
+                              {isExpanded ? (
+                                <ChevronDown size={16} className="text-slate-400" />
+                              ) : (
+                                <ChevronRight size={16} className="text-slate-400" />
+                              )}
+                              <span className="font-bold text-sm text-slate-800 dark:text-slate-100 truncate">
+                                {subj}
+                              </span>
+                              <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 shrink-0">
+                                {cats.length}
+                              </span>
+                            </button>
+
+                            <div className="flex items-center gap-1 shrink-0 ml-2">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditSubject(subj)}
+                                className="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg"
+                              >
+                                <Pencil size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteSubject(subj)}
+                                disabled={subjects.length <= 1}
+                                className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg disabled:opacity-30"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {isExpanded && (
+                          <div className="px-3.5 pb-3.5 pt-2 bg-slate-50/50 dark:bg-slate-950/30 space-y-2.5 border-t border-slate-100 dark:border-slate-800">
+                            <div className="flex flex-wrap gap-1.5">
+                              {cats.map((cat) => {
+                                const isEditingCat =
+                                  editingCategory?.subj === subj && editingCategory?.cat === cat;
+                                if (isEditingCat) {
+                                  return (
+                                    <form
+                                      key={cat}
+                                      onSubmit={handleSaveEditCategory}
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-300 dark:border-blue-700"
+                                    >
+                                      <input
+                                        type="text"
+                                        value={editCategoryValue}
+                                        onChange={(e) => setEditCategoryValue(e.target.value)}
+                                        className="px-1.5 py-0.5 text-xs bg-white dark:bg-slate-900 border border-blue-400 rounded focus:outline-none text-slate-800 dark:text-slate-100 w-28"
+                                        autoFocus
+                                      />
+                                      <button type="submit" className="text-emerald-600">
+                                        <Check size={13} />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingCategory(null)}
+                                        className="text-slate-400"
+                                      >
+                                        <X size={13} />
+                                      </button>
+                                    </form>
+                                  );
+                                }
+
+                                return (
+                                  <div
+                                    key={cat}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200"
+                                  >
+                                    <span>{cat}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleStartEditCategory(subj, cat)}
+                                      className="text-slate-400 hover:text-blue-600"
+                                    >
+                                      <Pencil size={11} />
+                                    </button>
+                                    {cats.length > 1 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteCategoryClick(subj, cat)}
+                                        className="text-slate-400 hover:text-red-500"
+                                      >
+                                        <X size={12} />
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+
+                            <form
+                              onSubmit={(e) => handleAddCategorySubmit(subj, e)}
+                              className="flex gap-2"
+                            >
+                              <input
+                                type="text"
+                                value={newCategoryInputs[subj] || ''}
+                                onChange={(e) =>
+                                  setNewCategoryInputs((prev) => ({
+                                    ...prev,
+                                    [subj]: e.target.value,
+                                  }))
+                                }
+                                placeholder={`Add category to ${subj}...`}
+                                className="flex-1 px-3 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none text-slate-800 dark:text-slate-100"
+                              />
+                              <button
+                                type="submit"
+                                disabled={!(newCategoryInputs[subj] || '').trim()}
+                                className="px-3 py-1.5 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 disabled:opacity-40 rounded-lg text-xs font-semibold border border-blue-200 dark:border-blue-800"
+                              >
+                                + Add
+                              </button>
+                            </form>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
-
           </div>
-        </div>
+        )}
 
-        {/* Platform Guide & Performance Architecture Reference */}
-        <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-          <div className="p-4 sm:p-6 border-b border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
-            <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-              Platform Help &amp; Engine Capabilities
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Complete reference for the upgraded offline CBT Creation Tool, Document Studio, Inline Question Expressions, Smart Active-Label Toolbars, and Sandboxed Offline KaTeX Font Bridge.
-            </p>
-          </div>
-          <div className="p-4 sm:p-6 space-y-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-            <div className="p-3.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 space-y-1.5">
-              <h3 className="font-bold text-slate-900 dark:text-slate-100">1. CBT Creation Studio, Clean Homepage &amp; Inline Question Expressions</h3>
-              <ul className="list-disc pl-5 space-y-1">
-                <li><strong>Clean Zero-State Landing Hub:</strong> Opens with only <strong>Start Blank</strong> and <strong>Load Full Showcase Template</strong> until you save or start a project. Section &amp; question markings (<code className="font-mono">Q1, Q2...</code>) only appear inside the active editor workspace.</li>
-                <li><strong>Inline Expression Commands (No Clutter UI):</strong> Type inline directives directly inside any question statement to configure it without extra toolbar buttons:
-                  <ul className="list-circle pl-5 mt-1 space-y-0.5 font-mono text-[11px] sm:text-xs">
-                    <li><code>@marks(+4,-1)</code> &rarr; Sets Correct Marks (+4) and Penalty (-1)</li>
-                    <li><code>@type(NAT)</code> / <code>@type(MSQ)</code> / <code>@type(SCQ)</code> &rarr; Switches Question Type</li>
-                    <li><code>@ans(B)</code> / <code>@ans(A,C)</code> / <code>@ans(5)</code> &rarr; Sets Correct Option(s) or NAT Key</li>
-                    <li><code>@sol: Step-by-step derivation...</code> &rarr; Populates the Solution / Explanation box on blur</li>
-                    <li><code>| Col A | Col B |</code> &rarr; Converts Markdown pipe lines into a structured HTML Matrix/Table on blur</li>
-                  </ul>
-                </li>
-                <li><strong>Side-by-Side Multi-Question Stream &amp; Adaptive 1-Col / 2-Col Grid:</strong> Drag the center splitter or switch between <code className="font-mono">Split | Edit | View</code>—panes &ge; 820px automatically arrange questions in 2 columns.</li>
-              </ul>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-900/50 space-y-1.5">
-              <h3 className="font-bold text-slate-900 dark:text-slate-100">2. Document Studio (High-Contrast Print Sheet, Double-Escaped LaTeX &amp; Horizontal Scroll)</h3>
-              <ul className="list-disc pl-5 space-y-1">
-                <li><strong>High-Contrast Paper Sheet in Light &amp; Dark Mode:</strong> Virtual paper sheets always render with crisp dark ink (<code className="font-mono">#0f172a</code>) on white paper regardless of whether the app UI is in Light or Dark mode.</li>
-                <li><strong>Universal &amp; Double-Escaped Inline LaTeX:</strong> Compiles <code className="font-mono">$...$</code>, <code className="font-mono">\(...\)</code>, double-escaped <code className="font-mono">\\(\Omega\\)</code>, <code className="font-mono">\\[...\\]</code>, and bare LaTeX commands seamlessly inside paragraphs, headings, lists, tables, and <code className="font-mono">\begin&#123;twocolumn&#125;</code> / <code className="font-mono">\begin&#123;wrapfigure&#125;</code> environments.</li>
-                <li><strong>Full Horizontal Scroll Accessibility:</strong> Both the preview sub-header (<code className="font-mono">Sheets | Flow</code>, page jumper, zoom controls) and the zoomed paper canvas scroll horizontally without clipping right-edge or left-edge content.</li>
-              </ul>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/50 space-y-1.5">
-              <h3 className="font-bold text-slate-900 dark:text-slate-100">3. Sandboxed Offline KaTeX Base64 Font Bridge &amp; Single-Pass HTML Exam Viewer</h3>
-              <ul className="list-disc pl-5 space-y-1">
-                <li><strong>Offline Sandboxed Iframe Font Access:</strong> Pre-caches <code className="font-mono">/libs/fonts/KaTeX_*.woff2</code> into Base64 data URIs in IndexedDB (<code className="font-mono">katexFontBridge.ts</code>) and injects self-contained <code className="font-mono">@font-face</code> rules with <code className="font-mono">font-display: swap</code> directly into the sandboxed <code className="font-mono">srcDoc</code> exam iframe.</li>
-                <li><strong>Instant Single-Pass Loading:</strong> Eliminates duplicate iframe reloads and font-wait invisible text (<code className="font-mono">FOIT</code>) so HTML exams load instantaneously with or without LaTeX fonts, online or 100% offline.</li>
-              </ul>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/50 space-y-1.5">
-              <h3 className="font-bold text-slate-900 dark:text-slate-100">4. Smart Active-Label Toolbar Mode &amp; Initial Launch Route</h3>
-              <ul className="list-disc pl-5 space-y-1">
-                <li><strong>Main Homepage Launch (<code className="font-mono">/#/</code>):</strong> Cold launches always open the main platform dashboard (<code className="font-mono">/#/</code>) rather than jumping into a specific subject route.</li>
-                <li><strong>Smart Active-Label Buttons:</strong> By default, grouped toolbar buttons show compact icons only and expand the active selection with both Icon + Text. You can switch between <strong>Smart Active-Label</strong>, <strong>Icons Only</strong>, and <strong>Icons + Text Always</strong> above.</li>
-              </ul>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-teal-50/60 dark:bg-teal-950/30 border border-teal-200/70 dark:border-teal-900/50 space-y-1.5">
-              <h3 className="font-bold text-slate-900 dark:text-slate-100">5. প্রশ্নপত্র Maker (<code className="font-mono">/#/qp-maker</code>) — Bilingual Bengali &amp; English Question Paper Studio</h3>
-              <ul className="list-disc pl-5 space-y-1">
-                <li><strong>Exact Standalone Replica Workspace:</strong> Dedicated workspace accessible from the Homepage featuring QPF v1.1 bulk import, AI Prompt templates, up to 10 customizable sections, <code className="font-mono">অথবা / OR</code> question pairing, sub-questions with <code className="font-mono">(1+3+1)</code> part-mark breakdowns, extra blocks (Image, Table, Freehand Diagram Canvas, Labeled Diagram), Auto-fit scaling, Answer Space lines, custom watermarks, and LibreOffice <code className="font-mono">.odt</code> + native PDF/Print export.</li>
-                <li><strong>Bilingual Bengali &amp; English LaTeX &amp; Fraction Engine:</strong> Supports QPF tags (<code className="font-mono">[EQ:...]</code>, <code className="font-mono">[FRAC:লব/হর]</code>, <code className="font-mono">[CHEM:...]</code>, <code className="font-mono">[SYM:...]</code>, <code className="font-mono">[SUB:...]</code>, <code className="font-mono">[SUP:...]</code>), inline <code className="font-mono">$...$</code> / <code className="font-mono">$$...$$</code> LaTeX, and automatic stacked fraction conversion for Bengali &amp; English fractions (<code className="font-mono">৩/৪</code>, <code className="font-mono">লব/হর</code>, <code className="font-mono">১৫ ÷ ৪</code>) while preserving Bengali conjuncts (যুক্তাক্ষর) inside KaTeX via automatic <code className="font-mono">\text&#123;...&#125;</code> wrapping.</li>
-              </ul>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-cyan-50/60 dark:bg-cyan-950/30 border border-cyan-200/70 dark:border-cyan-900/50 space-y-1.5">
-              <h3 className="font-bold text-slate-900 dark:text-slate-100">6. Aakash Weather &amp; Sky (<code className="font-mono">/#/weather</code>) — 60fps Engine, Canvas Map &amp; Trilingual Localization</h3>
-              <ul className="list-disc pl-5 space-y-1">
-                <li><strong>Zero-Lag 60fps Responsiveness:</strong> Replaced heavy full-screen CSS blur filters with GPU-accelerated radial gradients and memoized weather state slices for instant tab, layer, and language switching.</li>
-                <li><strong>Astronomical Precision &amp; Day/Night Icons:</strong> Computes dynamic Solar Noon, exact Day Length, and true Lunar Ecliptic Longitude Tithi &amp; Paksha, while automatically switching clear/partly-cloudy sky icons to night-sky variants (<code className="font-mono">🌙</code>) after sunset.</li>
-                <li><strong>Interactive HTML5 Canvas Weather Map &amp; Complete Today Metrics:</strong> Renders live RainViewer radar tiles, thermal heatmaps, cloud density, and 60 animated wind streamline particles, alongside Air Quality (AQI, PM2.5, PM10, O₃, NO₂), Dew Point, Visibility, Wind Gusts, Beaufort Wind Scale, and Everyday Lifestyle Advisory cards localized in <strong>English</strong>, <strong>বাংলা</strong>, and <strong>हिन्दी</strong>.</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-        
+        {/* TAB 4: AI WORKFLOW & BUTTON GUIDE */}
+        {activeTab === 'guide' && <AiAndPlatformGuideSection />}
       </main>
     </div>
   );

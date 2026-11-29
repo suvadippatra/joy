@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../components/ThemeProvider';
 import { useQuestionBank } from '../hooks/useQuestionBank';
+import { areBundledSheetsLoaded } from '../data/questionBank/registry';
 import {
   clearActiveExamSession,
   loadActiveExamSession,
@@ -42,6 +43,7 @@ import {
 } from '../utils/questionBankScoring';
 import { loadSavedPhysicsConstants } from '../data/questionBank/physicsConstants';
 import { MathText, QuestionDiagram, ZoomableImage } from '../components/questionBank/MathAndDiagramRenderer';
+import { QuestionIdEyeToggle } from '../components/questionBank/QuestionIdEyeToggle';
 import { NatVirtualKeypad } from '../components/questionBank/NatVirtualKeypad';
 import { NtaQuestionPalette } from '../components/questionBank/NtaQuestionPalette';
 import { ScientificCalculatorModal } from '../components/questionBank/ScientificCalculatorModal';
@@ -99,10 +101,16 @@ export default function QuestionBankExam() {
 
   const [currentIndex, setCurrentIndex] = useState<number>(() => {
     if (savedProgress && typeof savedProgress.currentIndex === 'number') {
-      return Math.min(Math.max(0, savedProgress.currentIndex), Math.max(0, questions.length - 1));
+      return Math.max(0, savedProgress.currentIndex);
     }
     return 0;
   });
+
+  useEffect(() => {
+    if (questions.length > 0) {
+      setCurrentIndex((prev) => Math.min(Math.max(0, prev), questions.length - 1));
+    }
+  }, [questions.length]);
 
   const [responses, setResponses] = useState<Record<string, QuestionResponseEntry>>(() => {
     if (!session) return {};
@@ -448,6 +456,17 @@ export default function QuestionBankExam() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [session, questions, currentIndex, showSubmitModal, showExitModal, constantsOpen, infoOpen]);
 
+  if (session && bank && questions.length === 0 && !areBundledSheetsLoaded()) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
+        <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm text-xs font-bold text-slate-600 dark:text-slate-300">
+          <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-ping" />
+          <span>Loading exam questions...</span>
+        </div>
+      </div>
+    );
+  }
+
   if (!session || !bank || questions.length === 0) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
@@ -496,16 +515,16 @@ export default function QuestionBankExam() {
   const isCriticalTime = session.timerMode === 'countdown' && remainingSeconds <= 60;
 
   const iconBtnCls =
-    'w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-blue-400 dark:hover:border-blue-500 flex items-center justify-center shrink-0 transition-colors';
+    'w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-slate-600 bg-slate-800/90 text-slate-100 hover:border-blue-400 hover:bg-slate-700 flex items-center justify-center shrink-0 transition-colors';
   const activeIconBtnCls =
-    'w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-blue-600 bg-blue-600 text-white flex items-center justify-center shrink-0 transition-colors';
+    'w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-blue-400 bg-blue-600 text-white flex items-center justify-center shrink-0 transition-colors';
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col">
-      {/* Zero-Wrap Mobile-Optimized Exam Heading (All tools visible, zero line breaks) */}
-      <header className="h-[52px] bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-2 sm:px-4 flex flex-nowrap items-center justify-between gap-1 sm:gap-2 sticky top-0 z-40 overflow-x-auto no-scrollbar">
-        {/* Left: Exit + Live Timer + Desktop Title */}
-        <div className="flex flex-nowrap items-center gap-1 sm:gap-2 min-w-0 shrink-0">
+    <div className="h-dvh bg-slate-100 dark:bg-slate-950 flex flex-col overflow-hidden">
+      {/* Top Institutional TCS iON Dark-Navy System Bar */}
+      <header className="h-12 bg-[#1e293b] text-white border-b border-slate-700 px-2 sm:px-4 flex flex-nowrap items-center justify-between gap-1.5 shrink-0 z-40 overflow-x-auto no-scrollbar">
+        {/* Left: Exit + Exam Title + Live Digital Timer */}
+        <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
           <button
             type="button"
             onClick={() => setShowExitModal(true)}
@@ -516,31 +535,34 @@ export default function QuestionBankExam() {
             <LogOut className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
 
+          <h1 className="hidden md:block text-xs sm:text-sm font-extrabold text-white truncate max-w-[200px] lg:max-w-[300px] whitespace-nowrap tracking-tight">
+            {session.title}
+          </h1>
+
           <div
-            className={`inline-flex items-center gap-1 px-1.5 sm:px-2.5 h-7 sm:h-8 rounded-lg border text-[11px] sm:text-xs font-bold font-mono tabular-nums whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 h-7 sm:h-8 rounded-md border text-[11px] sm:text-xs font-extrabold font-mono tabular-nums whitespace-nowrap shrink-0 ${
               isCriticalTime
-                ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300'
+                ? 'bg-rose-600 border-rose-400 text-white animate-pulse'
                 : isLowTime
-                ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300'
-                : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100'
+                ? 'bg-amber-500 border-amber-300 text-slate-950'
+                : 'bg-slate-900/90 border-slate-600 text-emerald-400'
             }`}
-            title={session.timerMode === 'countdown' ? 'Time Remaining' : 'Elapsed Time'}
+            title={session.timerMode === 'countdown' ? 'Time Left' : 'Elapsed Time'}
           >
             {session.timerMode === 'countdown' ? (
-              <Timer className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+              <Timer className="w-3.5 h-3.5 shrink-0" />
             ) : (
-              <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+              <Clock className="w-3.5 h-3.5 shrink-0" />
             )}
+            <span className="hidden sm:inline text-[10px] font-sans font-bold uppercase tracking-wider text-slate-300">
+              {session.timerMode === 'countdown' ? 'Time Left:' : 'Elapsed:'}
+            </span>
             <span>
               {session.timerMode === 'countdown'
                 ? formatDurationSeconds(remainingSeconds)
                 : formatDurationSeconds(elapsedSeconds)}
             </span>
           </div>
-
-          <h1 className="hidden md:block text-sm font-bold text-slate-900 dark:text-slate-100 truncate max-w-[200px] lg:max-w-[280px] whitespace-nowrap">
-            {session.title}
-          </h1>
         </div>
 
         {/* Right: All 7 Tools in One Non-Wrapping Strip */}
@@ -571,7 +593,7 @@ export default function QuestionBankExam() {
           <button
             type="button"
             onClick={() => setFontScaleIdx((prev) => (prev + 1) % FONT_SCALE_LEVELS.length)}
-            className="h-7 sm:h-8 px-1.5 sm:px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-blue-400 text-[11px] sm:text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
+            className="h-7 sm:h-8 px-1.5 sm:px-2 rounded-lg border border-slate-600 bg-slate-800/90 text-slate-100 hover:border-blue-400 text-[11px] sm:text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
             title="Adjust Text Size"
             aria-label="Adjust Text Size"
           >
@@ -589,7 +611,7 @@ export default function QuestionBankExam() {
             {theme === 'dark' ? (
               <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" />
             ) : (
-              <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-700" />
+              <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-200" />
             )}
           </button>
 
@@ -598,7 +620,7 @@ export default function QuestionBankExam() {
             type="button"
             onClick={() => setInfoOpen(true)}
             className={infoOpen ? activeIconBtnCls : iconBtnCls}
-            title="Exam Info"
+            title="Question Paper & Exam Info"
             aria-label="Exam Info"
           >
             <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -647,35 +669,44 @@ export default function QuestionBankExam() {
         </div>
       </header>
 
-      {/* Main Split Workspace */}
-      <div className="flex-1 flex min-h-0">
-        {/* Left/Center Question Stage */}
-        <main className="flex-1 flex flex-col min-w-0">
-          <div className="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-3.5 sm:py-5 space-y-3.5 sm:space-y-4">
-            {/* Clean Single-Line Question Strip (NO exam/year/field/sub-field source info) */}
-            <div className="flex flex-nowrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-slate-800 whitespace-nowrap">
-              <div className="flex flex-nowrap items-center gap-2 text-xs">
-                <span className="text-sm font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                  Q{currentIndex + 1} / {questions.length}
-                </span>
-                <span className="px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                  {currentQuestion.type}
-                </span>
-              </div>
+      {/* Main Split Workspace (Locked Viewport Height) */}
+      <div className="flex-1 flex min-h-0 overflow-hidden">
+        {/* Left/Center Question Console */}
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-white dark:bg-slate-900">
+          {/* TCS iON Section & Question Metadata Sub-Header Bar */}
+          <div className="shrink-0 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 py-2 flex flex-nowrap items-center justify-between gap-2 whitespace-nowrap overflow-x-auto no-scrollbar">
+            <div className="flex flex-nowrap items-center gap-2 text-xs">
+              <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#2563eb] text-white text-[11px] font-bold">
+                {session.portalName || 'Physics'}
+              </span>
+              <span className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-100 tabular-nums">
+                Question No. {currentIndex + 1} of {questions.length}
+              </span>
+              <span className="px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-700 text-[11px] font-bold text-slate-800 dark:text-slate-200">
+                {currentQuestion.type}
+              </span>
+            </div>
 
-              <div className="flex flex-nowrap items-center gap-1.5 text-xs font-semibold tabular-nums">
-                <span className="text-emerald-700 dark:text-emerald-400">
+            <div className="flex flex-nowrap items-center gap-2 text-xs font-semibold tabular-nums">
+              <div className="flex flex-nowrap items-center gap-1.5 bg-white dark:bg-slate-900 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700">
+                <span className="hidden md:inline text-[11px] text-slate-500 dark:text-slate-400">
+                  Marks:
+                </span>
+                <span className="text-emerald-700 dark:text-emerald-400 font-bold">
                   +{weights.correctMarks}
                 </span>
-                <span className="text-slate-300 dark:text-slate-700">/</span>
-                <span className="text-rose-600 dark:text-rose-400">
+                <span className="text-slate-300 dark:text-slate-600">|</span>
+                <span className="text-rose-600 dark:text-rose-400 font-bold">
                   -{weights.wrongMarks}
                 </span>
               </div>
+              <QuestionIdEyeToggle uniqueId={currentQuestion.uniqueId} />
             </div>
+          </div>
 
-            {/* Question Stem & Side Diagram */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-5 overflow-hidden">
+          {/* Independently Scrollable Question Stage */}
+          <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-5">
+            <div className="max-w-5xl mx-auto">
               {(() => {
                 const hasDiagram = Boolean(
                   currentQuestion.diagramSvg || currentQuestion.diagramImageUrl
@@ -683,10 +714,18 @@ export default function QuestionBankExam() {
                 return (
                   <div
                     className={
-                      hasDiagram ? 'flex flex-col md:flex-row gap-4 items-start min-w-0' : 'space-y-4 min-w-0'
+                      hasDiagram
+                        ? 'flex flex-col md:flex-row gap-5 items-start min-w-0'
+                        : 'space-y-5 min-w-0'
                     }
                   >
-                    <div className={hasDiagram ? 'flex-1 min-w-0 space-y-4 w-full overflow-hidden' : 'space-y-4 min-w-0 overflow-hidden'}>
+                    <div
+                      className={
+                        hasDiagram
+                          ? 'flex-1 min-w-0 space-y-5 w-full overflow-hidden'
+                          : 'space-y-5 min-w-0 overflow-hidden'
+                      }
+                    >
                       <div
                         className={`${fontScale.stemClass} text-slate-900 dark:text-slate-100 leading-relaxed min-w-0 overflow-x-auto`}
                       >
@@ -698,7 +737,7 @@ export default function QuestionBankExam() {
                         {currentQuestion.type === 'MCQ' && currentQuestion.options.length > 0 ? (
                           <div
                             className={`grid grid-cols-1 ${
-                              hasDiagram ? 'gap-2' : 'xl:grid-cols-2 gap-2.5'
+                              hasDiagram ? 'gap-2.5' : 'xl:grid-cols-2 gap-2.5'
                             }`}
                           >
                             {currentQuestion.options.map((opt, optIdx) => {
@@ -758,7 +797,7 @@ export default function QuestionBankExam() {
                     </div>
 
                     {hasDiagram && (
-                      <div className="w-full md:w-64 lg:w-72 shrink-0 md:sticky md:top-16">
+                      <div className="w-full md:w-64 lg:w-72 shrink-0 md:sticky md:top-2">
                         <QuestionDiagram
                           svg={currentQuestion.diagramSvg}
                           imageUrl={currentQuestion.diagramImageUrl}
@@ -773,40 +812,41 @@ export default function QuestionBankExam() {
             </div>
           </div>
 
-          {/* Sticky Zero-Wrap Bottom Action Bar (Submit shown at last question) */}
-          <footer className="sticky bottom-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 sm:px-5 py-2.5">
+          {/* Pinned TCS iON Bottom Action Console Bar */}
+          <footer className="shrink-0 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-2.5 sm:px-5 py-2.5">
             <div className="max-w-5xl mx-auto flex flex-nowrap items-center justify-between gap-1.5 whitespace-nowrap">
               <div className="flex flex-nowrap items-center gap-1.5">
                 <button
                   type="button"
-                  disabled={currentIndex === 0}
-                  onClick={() => navigateToQuestion(currentIndex - 1)}
-                  className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:border-blue-400 transition-colors"
-                  aria-label="Previous Question"
+                  onClick={handleMarkAndNext}
+                  className="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-2 rounded-lg border border-violet-300 dark:border-violet-700 bg-violet-50 dark:bg-violet-950/40 text-violet-800 dark:text-violet-200 hover:bg-violet-100 dark:hover:bg-violet-900/50 text-xs sm:text-sm font-semibold transition-colors"
                 >
-                  <ChevronLeft className="w-4 h-4 shrink-0" />
-                  <span className="hidden sm:inline">Previous</span>
+                  <Flag className="w-3.5 h-3.5 shrink-0" />
+                  <span>Mark for Review</span>
+                  <span className="hidden sm:inline">&amp; Next</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleClearResponse}
-                  className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 hover:border-rose-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
+                  className="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 hover:border-rose-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
                 >
                   <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                   <span>Clear</span>
+                  <span className="hidden md:inline">Response</span>
                 </button>
               </div>
 
               <div className="flex flex-nowrap items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={handleMarkAndNext}
-                  className="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-2 rounded-xl border border-violet-300 dark:border-violet-700 bg-violet-50 dark:bg-violet-950/40 text-violet-800 dark:text-violet-200 hover:bg-violet-100 dark:hover:bg-violet-900/50 text-xs sm:text-sm font-semibold transition-colors"
+                  disabled={currentIndex === 0}
+                  onClick={() => navigateToQuestion(currentIndex - 1)}
+                  className="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:border-blue-400 transition-colors"
+                  aria-label="Previous Question"
                 >
-                  <Flag className="w-3.5 h-3.5 shrink-0" />
-                  <span>Mark</span>
-                  <span className="hidden sm:inline">&amp; Next</span>
+                  <ChevronLeft className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">Previous</span>
                 </button>
 
                 {isLastQuestion ? (
@@ -814,7 +854,7 @@ export default function QuestionBankExam() {
                     type="button"
                     disabled={submitting}
                     onClick={() => setShowSubmitModal(true)}
-                    className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition-colors shadow-xs"
                   >
                     <Send className="w-3.5 h-3.5 shrink-0" />
                     <span>Submit</span>
@@ -823,11 +863,10 @@ export default function QuestionBankExam() {
                   <button
                     type="button"
                     onClick={handleSaveAndNext}
-                    className="inline-flex items-center gap-1 px-3 sm:px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold transition-colors"
+                    className="inline-flex items-center gap-1 px-3 sm:px-4 py-2 rounded-lg bg-[#2563eb] hover:bg-blue-700 text-white text-xs sm:text-sm font-bold transition-colors shadow-xs"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                    <span>Save</span>
-                    <span className="hidden xs:inline sm:inline">&amp; Next</span>
+                    <span>Save &amp; Next</span>
                     <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                   </button>
                 )}

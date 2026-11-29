@@ -1,17 +1,49 @@
-import day1To6DemoRaw from './sheets/day_1_6_demo_104.txt?raw';
-import day1PyqRaw from './sheets/day_1_tifr_csir_75.txt?raw';
-import day2PyqRaw from './sheets/day_2_tifr_csir_57.txt?raw';
-import day3PyqRaw from './sheets/day_3_tifr_csir_71.txt?raw';
-import day4PyqRaw from './sheets/day_4_tifr_csir_83.txt?raw';
-import day5To6PyqRaw from './sheets/day_5_6_tifr_csir_199.txt?raw';
 import { ParsedPortalBank, PortalDefinition, SheetSource } from '../../types/questionBank';
 import { buildParsedPortalBank } from '../../utils/questionBankParser';
-import { getQuestionBankStoreSnapshot } from '../../utils/questionBankStorage';
+import {
+  getQuestionBankStoreSnapshot,
+  notifyQuestionBankListeners,
+} from '../../utils/questionBankStorage';
+
+export interface PortalSummaryCardInfo {
+  id: string;
+  name: string;
+  shortName: string;
+  categoryLabel: string;
+  description: string;
+  totalQuestions: number;
+  fieldCount: number;
+  subFieldCount: number;
+  mcqCount: number;
+  natCount: number;
+}
+
+/**
+ * Lightweight zero-KB portal metadata for instant Home screen rendering
+ * without downloading or parsing the 1.5 MB raw .txt sheets on startup.
+ */
+export const PORTAL_SUMMARIES: PortalSummaryCardInfo[] = [
+  {
+    id: 'advanced-physics',
+    name: 'Advanced Physics',
+    shortName: 'Adv. Physics',
+    categoryLabel: 'Advanced Physics',
+    description: 'TIFR, CSIR NET, GATE & conceptual graduate-level physics question bank',
+    totalQuestions: 589,
+    fieldCount: 3,
+    subFieldCount: 22,
+    mcqCount: 571,
+    natCount: 18,
+  },
+];
+
+// Dynamically loaded raw sheets cache
+let loadedBundledSheets: Record<string, SheetSource[]> | null = null;
+let bundledSheetsPromise: Promise<Record<string, SheetSource[]>> | null = null;
 
 /**
  * Generalized Question Bank Portal Registry.
- * All bundled sheets remain raw `.txt` files under `src/data/questionBank/sheets/`
- * and merge seamlessly with user-uploaded `.txt` sheets & secure image/GIF overrides.
+ * Bundled `.txt` sheets are loaded lazily on demand or pre-cached via Settings Offline Mode.
  */
 export const QUESTION_BANK_PORTALS: PortalDefinition[] = [
   {
@@ -44,7 +76,6 @@ export const QUESTION_BANK_PORTALS: PortalDefinition[] = [
       LGH: 'Lagrangian and Hamiltonian',
       GEO: 'Geometry',
       STR: 'Special Theory of Relativity',
-      // Ready for future physics sheets
       QMB: 'Particle in 1D Box & Bound States',
       QMO: 'Quantum Operators & Formalism',
       QMP: 'Perturbation Theory',
@@ -57,43 +88,39 @@ export const QUESTION_BANK_PORTALS: PortalDefinition[] = [
       AMP: 'Atomic & Molecular Physics',
       ELC: 'Electronics & Instrumentation',
     },
-    sheets: [
-      {
-        id: 'day_1_6_demo_104',
-        label: 'Day 1–6 Demo Questions (TIFR & CSIR NET · 104 Qs)',
-        rawText: day1To6DemoRaw,
-      },
-      {
-        id: 'day_1_tifr_csir_75',
-        label: 'Day 1 TIFR & CSIR NET PYQs (75 Qs)',
-        rawText: day1PyqRaw,
-      },
-      {
-        id: 'day_2_tifr_csir_57',
-        label: 'Day 2 TIFR & CSIR NET PYQs (57 Qs)',
-        rawText: day2PyqRaw,
-      },
-      {
-        id: 'day_3_tifr_csir_71',
-        label: 'Day 3 TIFR & CSIR NET PYQs (71 Qs)',
-        rawText: day3PyqRaw,
-      },
-      {
-        id: 'day_4_tifr_csir_83',
-        label: 'Day 4 TIFR & CSIR NET PYQs (83 Qs)',
-        rawText: day4PyqRaw,
-      },
-      {
-        id: 'day_5_6_tifr_csir_199',
-        label: 'Day 5–6 TIFR & CSIR NET PYQs (199 Qs)',
-        rawText: day5To6PyqRaw,
-      },
-    ],
+    sheets: [],
   },
 ];
 
-// Version-stamped parsed portal cache (rebuilt ONLY when custom .txt sheets or media change)
-const parsedBankCache = new Map<string, { version: number; bank: ParsedPortalBank }>();
+// Version-stamped parsed portal cache (rebuilt ONLY when custom .txt sheets, media, or lazy sheets arrive)
+const parsedBankCache = new Map<string, { version: number; sheetsReady: boolean; bank: ParsedPortalBank }>();
+
+export function areBundledSheetsLoaded(): boolean {
+  return loadedBundledSheets !== null;
+}
+
+export async function ensureBundledSheetsLoaded(): Promise<Record<string, SheetSource[]>> {
+  if (loadedBundledSheets) return loadedBundledSheets;
+  if (bundledSheetsPromise) return bundledSheetsPromise;
+
+  bundledSheetsPromise = import('./bundledSheetsLoader')
+    .then((mod) => {
+      loadedBundledSheets = mod.BUNDLED_PORTAL_SHEETS;
+      for (const portal of QUESTION_BANK_PORTALS) {
+        if (loadedBundledSheets[portal.id]) {
+          portal.sheets = loadedBundledSheets[portal.id];
+        }
+      }
+      parsedBankCache.clear();
+      notifyQuestionBankListeners();
+      return loadedBundledSheets;
+    })
+    .finally(() => {
+      bundledSheetsPromise = null;
+    });
+
+  return bundledSheetsPromise;
+}
 
 export function getPortalDefinition(portalId: string): PortalDefinition | undefined {
   return QUESTION_BANK_PORTALS.find((p) => p.id.toLowerCase() === portalId.toLowerCase());
@@ -104,10 +131,26 @@ export function getParsedPortalBank(portalId: string): ParsedPortalBank | undefi
   if (!def) return undefined;
 
   const store = getQuestionBankStoreSnapshot();
+  const sheetsReady = loadedBundledSheets !== null;
+
+  // If bundled sheets haven't finished lazy-loading yet, check if we have an offline cached snapshot
+  if (!sheetsReady && store.offlineBanks && store.offlineBanks[def.id]) {
+    const offlineBank = store.offlineBanks[def.id];
+    if (!(offlineBank.questionMap instanceof Map) && Array.isArray(offlineBank.questions)) {
+      offlineBank.questionMap = new Map(offlineBank.questions.map((q) => [q.uniqueId, q]));
+    }
+    return offlineBank;
+  }
+
   const cached = parsedBankCache.get(def.id);
-  if (cached && cached.version === store.version) {
+  if (cached && cached.version === store.version && cached.sheetsReady === sheetsReady) {
     return cached.bank;
   }
+
+  const activeDef: PortalDefinition = {
+    ...def,
+    sheets: loadedBundledSheets?.[def.id] || def.sheets,
+  };
 
   const extraSheets: SheetSource[] = store.sheets
     .filter((s) => s.portalId.toLowerCase() === def.id.toLowerCase())
@@ -117,14 +160,15 @@ export function getParsedPortalBank(portalId: string): ParsedPortalBank | undefi
       rawText: s.rawText,
     }));
 
-  const bank = buildParsedPortalBank(def, {
+  const bank = buildParsedPortalBank(activeDef, {
     extraSheets,
     customMediaMap: store.mediaMap,
   });
-  parsedBankCache.set(def.id, { version: store.version, bank });
+  parsedBankCache.set(def.id, { version: store.version, sheetsReady, bank });
   return bank;
 }
 
 export function getAllParsedPortalBanks(): ParsedPortalBank[] {
   return QUESTION_BANK_PORTALS.map((def) => getParsedPortalBank(def.id)!);
 }
+

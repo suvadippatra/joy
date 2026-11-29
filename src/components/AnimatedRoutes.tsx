@@ -1,18 +1,18 @@
 import React, { lazy, Suspense } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import Home from '../pages/Home';
-import SubjectView from '../pages/SubjectView';
-import ReportsView from '../pages/ReportsView';
-import RecentTestsView from '../pages/RecentTestsView';
-import Settings from '../pages/Settings';
-import QuestionBankPortal from '../pages/QuestionBankPortal';
-import QuestionBankPyqPage from '../pages/QuestionBankPyqPage';
-import QuestionBankCustomTestPage from '../pages/QuestionBankCustomTestPage';
-import QuestionBankHistoryPage from '../pages/QuestionBankHistoryPage';
-import QuestionBankExam from '../pages/QuestionBankExam';
-import QuestionBankAttemptView from '../pages/QuestionBankAttemptView';
 import { PageTransition } from './PageTransition';
 
+const SubjectView = lazy(() => import('../pages/SubjectView'));
+const ReportsView = lazy(() => import('../pages/ReportsView'));
+const RecentTestsView = lazy(() => import('../pages/RecentTestsView'));
+const Settings = lazy(() => import('../pages/Settings'));
+const QuestionBankPortal = lazy(() => import('../pages/QuestionBankPortal'));
+const QuestionBankPyqPage = lazy(() => import('../pages/QuestionBankPyqPage'));
+const QuestionBankCustomTestPage = lazy(() => import('../pages/QuestionBankCustomTestPage'));
+const QuestionBankHistoryPage = lazy(() => import('../pages/QuestionBankHistoryPage'));
+const QuestionBankExam = lazy(() => import('../pages/QuestionBankExam'));
+const QuestionBankAttemptView = lazy(() => import('../pages/QuestionBankAttemptView'));
 const CBTViewer = lazy(() => import('../pages/CBTViewer'));
 const CBTMaker = lazy(() => import('../pages/CBTMaker'));
 const DocStudio = lazy(() => import('../pages/DocStudio'));

@@ -154,6 +154,22 @@ html, body {
   overscroll-behavior-y: none;
 }
 
+/* Global Typography Modes (Normal Sans, Bold Sans, Premium Academic Serif) */
+html.font-mode-bold body {
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+html.font-mode-bold p,
+html.font-mode-bold span,
+html.font-mode-bold div.cbt-rendered-content {
+  font-weight: 600;
+}
+
+html.font-mode-premium body,
+html.font-mode-premium .cbt-rendered-content {
+  font-family: 'KaTeX_Main', 'DM Serif Text', 'Tiro Bangla', Georgia, serif;
+}
+
 /* Starfield & Mesh Background Animation */
 .stars-container {
   position: absolute;

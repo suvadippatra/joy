@@ -662,7 +662,7 @@ export function BankExplorerTab({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
           {matchingSubFields.map((sf) => (
             <button
-              key={sf.code}
+              key={`${sf.field}::${sf.code}::${sf.name}`}
               type="button"
               onClick={() => handleSelectSubField(selectedField.name, sf.code)}
               className="group text-left bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500 p-3.5 sm:p-4 transition-all hover:shadow-md flex items-center justify-between gap-3"
@@ -718,7 +718,7 @@ export function BankExplorerTab({
                     </span>
                     {subHits.map((sf) => (
                       <button
-                        key={`${sf.field}-${sf.code}`}
+                        key={`${sf.field}::${sf.code}::${sf.name}`}
                         type="button"
                         onClick={() => handleSelectSubField(sf.field, sf.code)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-semibold hover:bg-indigo-100 transition-colors"

@@ -325,7 +325,7 @@ export function formatContent(
       }
     }
 
-    maskedText = maskedText.replace(`@@MATH_BLOCK_${i}@@`, processedMath);
+    maskedText = maskedText.replace(`@@MATH_BLOCK_${i}@@`, () => processedMath);
   });
 
   if (formatCache.size > MAX_CACHE_SIZE) {
@@ -368,17 +368,17 @@ export async function compileCBTHTML(appState: AppState): Promise<{ html: string
   const subtitle = appState.examSubtitle || '';
 
   // Parameter 1 (Title & Headers)
-  txt = txt.replace(/<title>.*?<\/title>/, `<title>${title}</title>`);
-  txt = txt.replace(/<h2 style="color:var\(--primary\); margin-bottom: 5px;">.*?<\/h2>/, `<h2 style="color:var(--primary); margin-bottom: 5px;">${agency}</h2>`);
-  txt = txt.replace(/<h1 style="color:#666; margin-bottom: 5px;">.*?<\/h1>/, `<h1 style="color:#666; margin-bottom: 5px;">${title}</h1>`);
-  txt = txt.replace(/<h2 style="margin:0; color:var\(--text-dark\);">.*?<\/h2>/, `<h2 style="margin:0; color:var(--text-dark);">${title}</h2>`);
-  txt = txt.replace(/<div class="exam-title">.*?<\/div>/, `<div class="exam-title">${title}</div>`);
-  txt = txt.replace(/<span class="exam-subtitle">.*?<\/span>/, `<span class="exam-subtitle">${subtitle}</span>`);
+  txt = txt.replace(/<title>.*?<\/title>/, () => `<title>${title}</title>`);
+  txt = txt.replace(/<h2 style="color:var\(--primary\); margin-bottom: 5px;">.*?<\/h2>/, () => `<h2 style="color:var(--primary); margin-bottom: 5px;">${agency}</h2>`);
+  txt = txt.replace(/<h1 style="color:#666; margin-bottom: 5px;">.*?<\/h1>/, () => `<h1 style="color:#666; margin-bottom: 5px;">${title}</h1>`);
+  txt = txt.replace(/<h2 style="margin:0; color:var\(--text-dark\);">.*?<\/h2>/, () => `<h2 style="margin:0; color:var(--text-dark);">${title}</h2>`);
+  txt = txt.replace(/<div class="exam-title">.*?<\/div>/, () => `<div class="exam-title">${title}</div>`);
+  txt = txt.replace(/<span class="exam-subtitle">.*?<\/span>/, () => `<span class="exam-subtitle">${subtitle}</span>`);
 
   // Audio configuration
-  txt = txt.replace(/const BACKGROUND_AUDIO_BASE64 = ".*?";/, `const BACKGROUND_AUDIO_BASE64 = "${appState.audio?.bg || ''}";`);
-  txt = txt.replace(/const START_EXAM_AUDIO_B64 = ".*?";/, `const START_EXAM_AUDIO_B64 = "${appState.audio?.start || ''}";`);
-  txt = txt.replace(/const SUBMIT_EXAM_AUDIO_B64 = ".*?";/, `const SUBMIT_EXAM_AUDIO_B64 = "${appState.audio?.submit || ''}";`);
+  txt = txt.replace(/const BACKGROUND_AUDIO_BASE64 = ".*?";/, () => `const BACKGROUND_AUDIO_BASE64 = "${appState.audio?.bg || ''}";`);
+  txt = txt.replace(/const START_EXAM_AUDIO_B64 = ".*?";/, () => `const START_EXAM_AUDIO_B64 = "${appState.audio?.start || ''}";`);
+  txt = txt.replace(/const SUBMIT_EXAM_AUDIO_B64 = ".*?";/, () => `const SUBMIT_EXAM_AUDIO_B64 = "${appState.audio?.submit || ''}";`);
   if (!appState.audio?.bg) {
     txt = txt.replace(/<button class="tool-btn" id="btn-audio".*?<\/button>/i, '<button class="tool-btn hidden" id="btn-audio" style="display:none;"></button>');
   }
@@ -387,7 +387,7 @@ export async function compileCBTHTML(appState: AppState): Promise<{ html: string
   const engineVal = appState.mathMode === 'HTML' || appState.renderEngine === 'HTML_FALLBACK'
     ? 'html_fallback' 
     : (appState.renderEngine === 'MATHML' ? 'mathml' : 'katex_local');
-  txt = txt.replace(/window\.mathRenderEngine\s*=\s*['"].*?['"];/i, `window.mathRenderEngine = '${engineVal}';`);
+  txt = txt.replace(/window\.mathRenderEngine\s*=\s*['"].*?['"];/i, () => `window.mathRenderEngine = '${engineVal}';`);
 
   // Parameter 5: Constants list
   const cHtml = (appState.constants || []).map(c => 
@@ -395,25 +395,25 @@ export async function compileCBTHTML(appState: AppState): Promise<{ html: string
   ).join('');
   txt = txt.replace(
     /<!-- PARAMETER 5 \(Global\): List of Constants\. -->[\s\S]*?<!-- RESULT GATEWAY -->/i,
-    `<!-- PARAMETER 5 (Global): List of Constants. -->\n<div class="const-list">\n${cHtml}\n</div>\n</div>\n</div>\n<!-- RESULT GATEWAY -->`
+    () => `<!-- PARAMETER 5 (Global): List of Constants. -->\n<div class="const-list">\n${cHtml}\n</div>\n</div>\n</div>\n<!-- RESULT GATEWAY -->`
   );
 
   // Parameter 6: Print & Header title row
-  txt = txt.replace(/<div class="header-exam-title-row">.*?<\/div>/i, `<div class="header-exam-title-row">${title} ${subtitle ? ': ' + subtitle : ''}</div>`);
+  txt = txt.replace(/<div class="header-exam-title-row">.*?<\/div>/i, () => `<div class="header-exam-title-row">${title} ${subtitle ? ': ' + subtitle : ''}</div>`);
   txt = txt.replace(
     /(<div class="print-secondary-header">\s*<!-- PARAMETER 6 \(Global\): Exam Name & Subtitle for Print Header\. -->\s*<div>).*?(<\/div>)/i,
-    `$1${title} ${subtitle ? '- ' + subtitle : ''}$2`
+    (_, p1, p2) => `${p1}${title} ${subtitle ? '- ' + subtitle : ''}${p2}`
   );
 
   // Timer & Font settings
-  txt = txt.replace(/const TIMER_MODE = '[^']*';/i, `const TIMER_MODE = '${appState.timerMode || 'COUNTDOWN'}';`);
-  txt = txt.replace(/const EXAM_DURATION_MINS = \d+;/i, `const EXAM_DURATION_MINS = ${parseInt(String(appState.duration), 10) || 90};`);
+  txt = txt.replace(/const TIMER_MODE = '[^']*';/i, () => `const TIMER_MODE = '${appState.timerMode || 'COUNTDOWN'}';`);
+  txt = txt.replace(/const EXAM_DURATION_MINS = \d+;/i, () => `const EXAM_DURATION_MINS = ${parseInt(String(appState.duration), 10) || 90};`);
   const fontChoice = appState.fontName || "'KaTeX_Main', serif";
-  txt = txt.replace(/const Q_FONT_FAMILY = ".*?";/i, `const Q_FONT_FAMILY = "${fontChoice.replace(/"/g, '\\"')}";`);
+  txt = txt.replace(/const Q_FONT_FAMILY = ".*?";/i, () => `const Q_FONT_FAMILY = "${fontChoice.replace(/"/g, '\\"')}";`);
 
   // Inject CSS root font variable immediately into head
   const fontCssTag = `<style id="q-font-style">:root { --q-font: ${fontChoice}; }</style>`;
-  txt = txt.replace('</head>', `${fontCssTag}\n</head>`);
+  txt = txt.replace('</head>', () => `${fontCssTag}\n</head>`);
 
   // Rules & Instructions HTML
   const finalRules = [...(appState.rules || [])];
@@ -436,7 +436,7 @@ export async function compileCBTHTML(appState: AppState): Promise<{ html: string
     instRegex = /(?:const|let|var)\s+EXAM_S_HTML\s*=\s*`[\s\S]*?`;/i;
   }
   const safeInstInject = `/*<INST_START>*/\nconst EXAM_S_HTML = \`${instHtml.replace(/`/g, '\\`')}\`;\n/*<INST_END>*/`;
-  txt = txt.replace(instRegex, safeInstInject);
+  txt = txt.replace(instRegex, () => safeInstInject);
 
   // KaTeX CSS & JS Injections (Always include KaTeX assets & box-sizing reset for pristine math rendering)
   const katexCSS = `<link rel="stylesheet" href="./libs/katex.min.css">\n<style>.katex, .katex *, .katex *:before, .katex *:after { box-sizing: content-box !important; }\n.katex, body, table, td, th, .q-text, .opt-text { font-variant-numeric: lining-nums tabular-nums !important; font-feature-settings: "lnum" 1, "tnum" 1 !important; }</style>`;
@@ -502,7 +502,7 @@ export async function compileCBTHTML(appState: AppState): Promise<{ html: string
   }
 
   const safeQBInject = `/*<QB_START>*/\nconst QUESTION_BANK = ${JSON.stringify(qb, null, 2)};\n/*<QB_END>*/`;
-  txt = txt.replace(qbRegex, safeQBInject);
+  txt = txt.replace(qbRegex, () => safeQBInject);
 
   // Styling & table cleanup
   if (!txt.includes('.q-text, .opt-text { white-space: pre-wrap !important; }')) {
@@ -526,7 +526,7 @@ export async function compileCBTHTML(appState: AppState): Promise<{ html: string
         }
     }, true);
     <\/script>`;
-    txt = txt.replace('</head>', vkPatch + '</head>');
+    txt = txt.replace('</head>', () => vkPatch + '</head>');
   }
 
   const filename = `${title.replace(/[^a-zA-Z0-9_-]/g, '_')}_Final.html`;

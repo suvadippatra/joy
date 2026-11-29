@@ -5,8 +5,13 @@ import {defineConfig} from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const bootId = Date.now().toString(36);
+  process.env.VITE_APP_BOOT_ID = bootId;
   return {
     base: './',
+    define: {
+      'import.meta.env.VITE_APP_BOOT_ID': JSON.stringify(bootId),
+    },
     plugins: [
       react(), 
       tailwindcss(),
@@ -105,8 +110,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       })
     ],
@@ -116,9 +120,10 @@ export default defineConfig(() => {
         'react': path.resolve(__dirname, 'node_modules/react'),
         'react-dom': path.resolve(__dirname, 'node_modules/react-dom'),
       },
-      dedupe: ['react', 'react-dom'],
+      dedupe: ['react', 'react-dom', 'react-router-dom'],
     },
     optimizeDeps: {
+      entries: ['index.html', 'src/**/*.{ts,tsx}'],
       include: [
         'react',
         'react-dom',
@@ -130,10 +135,13 @@ export default defineConfig(() => {
         'recharts',
         'date-fns',
         'katex',
+        'katex/dist/contrib/auto-render.mjs',
         'clsx',
         'tailwind-merge',
         'localforage',
         'qrcode',
+        'leaflet',
+        'three',
       ],
     },
     server: {

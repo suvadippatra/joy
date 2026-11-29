@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { getAllParsedPortalBanks, getParsedPortalBank } from '../data/questionBank/registry';
+import {
+  areBundledSheetsLoaded,
+  ensureBundledSheetsLoaded,
+  getAllParsedPortalBanks,
+  getParsedPortalBank,
+} from '../data/questionBank/registry';
 import { ParsedPortalBank } from '../types/questionBank';
 import {
   getQuestionBankStoreSnapshot,
@@ -16,12 +21,14 @@ export function useQuestionBank(portalId: string): ParsedPortalBank | undefined 
 
   useEffect(() => {
     void hydrateQuestionBankStore();
+    void ensureBundledSheetsLoaded();
   }, []);
 
   return useMemo(() => getParsedPortalBank(portalId), [portalId, store.version]);
 }
 
-export function useAllQuestionBanks(): ParsedPortalBank[] {
+export function useAllQuestionBanks(options?: { lazy?: boolean }): ParsedPortalBank[] {
+  const lazy = Boolean(options?.lazy);
   const store = useSyncExternalStore(
     subscribeQuestionBankStore,
     getQuestionBankStoreSnapshot,
@@ -30,7 +37,16 @@ export function useAllQuestionBanks(): ParsedPortalBank[] {
 
   useEffect(() => {
     void hydrateQuestionBankStore();
-  }, []);
+    if (!lazy) {
+      void ensureBundledSheetsLoaded();
+    }
+  }, [lazy]);
 
-  return useMemo(() => getAllParsedPortalBanks(), [store.version]);
+  return useMemo(() => {
+    if (lazy && !areBundledSheetsLoaded() && !store.offlineBanks) {
+      return [];
+    }
+    return getAllParsedPortalBanks();
+  }, [lazy, store.version, store.offlineBanks]);
 }
+

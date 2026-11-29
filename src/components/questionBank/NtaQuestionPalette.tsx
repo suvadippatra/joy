@@ -60,13 +60,26 @@ export function NtaQuestionPalette({
   }
 
   const renderContent = (mode: 'desktop' | 'mobile') => (
-    <div className="flex flex-col h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800">
-      <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-        <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">Question Palette</h2>
+    <div className="flex flex-col h-full bg-white dark:bg-slate-900 border-l border-slate-300 dark:border-slate-800">
+      {/* Top Palette Header */}
+      <div className="px-3.5 py-2.5 bg-slate-100 dark:bg-slate-800/90 border-b border-slate-300 dark:border-slate-700 flex items-center justify-between">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-7 h-7 rounded-full bg-blue-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+            C
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-xs font-extrabold text-slate-900 dark:text-slate-100 truncate">
+              Candidate Console
+            </h2>
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+              {questionIds.length} Questions Total
+            </p>
+          </div>
+        </div>
         <button
           type="button"
           onClick={mode === 'desktop' ? onCloseDesktop : onCloseMobile}
-          className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700"
           aria-label="Hide palette"
           title="Hide Palette"
         >
@@ -75,42 +88,47 @@ export function NtaQuestionPalette({
       </div>
 
       {/* Dual-Coded NTA Status Legend */}
-      <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-2 text-[11px] text-slate-700 dark:text-slate-300">
+      <div className="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-2 text-[11px] text-slate-700 dark:text-slate-300 bg-slate-50/60 dark:bg-slate-900">
         <div className="flex items-center gap-2">
-          <span className="w-6 h-6 shrink-0 flex items-center justify-center font-bold tabular-nums bg-emerald-600 text-white rounded-t-lg rounded-b-sm">
+          <span className="w-6 h-6 shrink-0 flex items-center justify-center font-bold tabular-nums bg-emerald-600 text-white rounded-t-lg rounded-b-sm shadow-2xs">
             {counts.answered}
           </span>
-          <span>Answered</span>
+          <span className="font-medium">Answered</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-6 h-6 shrink-0 flex items-center justify-center font-bold tabular-nums bg-rose-600 text-white rounded-b-lg rounded-t-sm">
+          <span className="w-6 h-6 shrink-0 flex items-center justify-center font-bold tabular-nums bg-rose-600 text-white rounded-b-lg rounded-t-sm shadow-2xs">
             {counts.not_answered}
           </span>
-          <span>Not Answered</span>
+          <span className="font-medium">Not Answered</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="w-6 h-6 shrink-0 flex items-center justify-center font-bold tabular-nums bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 rounded-md">
             {counts.not_visited}
           </span>
-          <span>Not Visited</span>
+          <span className="font-medium">Not Visited</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-6 h-6 shrink-0 flex items-center justify-center font-bold tabular-nums bg-violet-600 text-white rounded-full">
+          <span className="w-6 h-6 shrink-0 flex items-center justify-center font-bold tabular-nums bg-violet-600 text-white rounded-full shadow-2xs">
             {counts.marked}
           </span>
-          <span>Marked</span>
+          <span className="font-medium">Marked</span>
         </div>
         <div className="col-span-2 flex items-center gap-2">
-          <span className="w-6 h-6 shrink-0 relative flex items-center justify-center font-bold tabular-nums bg-violet-700 text-white rounded-full">
+          <span className="w-6 h-6 shrink-0 relative flex items-center justify-center font-bold tabular-nums bg-violet-700 text-white rounded-full shadow-2xs">
             {counts.answered_marked}
             <span className="w-2 h-2 rounded-full bg-emerald-400 absolute -bottom-0.5 -right-0.5 border border-white dark:border-slate-900" />
           </span>
-          <span>Answered &amp; Marked for Review</span>
+          <span className="font-medium">Answered &amp; Marked for Review</span>
         </div>
       </div>
 
+      {/* TCS iON Section Banner */}
+      <div className="px-3.5 py-1.5 bg-[#2563eb] text-white text-[11px] font-bold tracking-wide uppercase">
+        Choose a Question
+      </div>
+
       {/* Number Grid */}
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="flex-1 overflow-y-auto p-3.5 bg-blue-50/30 dark:bg-slate-900/80">
         <div className="grid grid-cols-5 gap-2">
           {questionIds.map((qId, idx) => {
             const st = responses[qId]?.status || 'not_visited';
@@ -123,7 +141,7 @@ export function NtaQuestionPalette({
                   onSelect(idx);
                   if (mode === 'mobile') onCloseMobile?.();
                 }}
-                className={`h-10 border text-xs font-bold tabular-nums flex items-center justify-center transition-transform active:scale-95 ${getStatusButtonClass(
+                className={`h-9 border text-xs font-bold tabular-nums flex items-center justify-center transition-transform active:scale-95 ${getStatusButtonClass(
                   st,
                   isCurrent
                 )}`}
@@ -141,7 +159,7 @@ export function NtaQuestionPalette({
 
       {/* Submit Test Button at Bottom of Palette */}
       {onRequestSubmit && (
-        <div className="p-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60">
+        <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-950/80">
           <button
             type="button"
             disabled={submitting}
@@ -149,10 +167,10 @@ export function NtaQuestionPalette({
               if (mode === 'mobile') onCloseMobile?.();
               onRequestSubmit();
             }}
-            className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+            className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors shadow-xs"
           >
             <Send className="w-4 h-4" />
-            <span>Submit Test</span>
+            <span>Submit Exam</span>
           </button>
         </div>
       )}
@@ -161,9 +179,9 @@ export function NtaQuestionPalette({
 
   return (
     <>
-      {/* Desktop Sticky Sidebar (Collapsible) */}
+      {/* Desktop Locked Sidebar (Collapsible) */}
       {isOpenDesktop && (
-        <aside className="hidden lg:block w-76 xl:w-80 shrink-0 h-[calc(100vh-3.25rem)] sticky top-[3.25rem]">
+        <aside className="hidden lg:block w-76 xl:w-80 shrink-0 h-full">
           {renderContent('desktop')}
         </aside>
       )}
