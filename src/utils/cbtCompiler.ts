@@ -1,5 +1,6 @@
 import katex from 'katex';
 import { AppState } from '../types/cbtMaker';
+import bundledCbtDemoTemplate from '../../public/cbt_demo.html?raw';
 
 const KATEX_MACROS: Record<string, string> = {
   "\\cbrt": "\\sqrt[3]{#1}",
@@ -337,6 +338,14 @@ export function formatContent(
 }
 
 export async function fetchBaseTemplate(): Promise<string> {
+  if (
+    typeof bundledCbtDemoTemplate === 'string' &&
+    (bundledCbtDemoTemplate.includes('QUESTION_BANK') ||
+      bundledCbtDemoTemplate.includes('EXAM_S_HTML'))
+  ) {
+    return bundledCbtDemoTemplate;
+  }
+
   const possiblePaths = [
     `${import.meta.env.BASE_URL}cbt_demo.html`,
     `/cbt_demo.html`,
@@ -549,13 +558,19 @@ export function prepareHtmlForDownload(html: string): string {
 
 export function triggerHtmlDownload(filename: string, rawHtml: string) {
   const cdnHtml = prepareHtmlForDownload(rawHtml);
+  const safeName = (filename || 'Exam_CBT.html').replace(/[<>:"/\\|?*]+/g, '_');
+  const finalName = safeName.toLowerCase().endsWith('.html') ? safeName : `${safeName}.html`;
   const blob = new Blob([cdnHtml], { type: 'text/html;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
+  a.style.display = 'none';
   a.href = url;
-  a.download = filename.endsWith('.html') ? filename : `${filename}.html`;
+  a.setAttribute('download', finalName);
+  a.target = '_self';
   document.body.appendChild(a);
   a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => {
+    if (a.parentNode) a.parentNode.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 1500);
 }

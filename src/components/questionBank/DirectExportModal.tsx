@@ -68,7 +68,7 @@ export function DirectExportModal({
   const correctMarks = Math.max(1, parseFloat(correctMarksInput) || 4);
   const wrongMarks = Math.max(0, parseFloat(wrongMarksInput) || 0);
 
-  const handleDownloadQP = async (action: 'download-html' | 'print-pdf') => {
+  const handleDownloadQP = async (action: 'download-pdf' | 'download-html' | 'print-pdf') => {
     if (questions.length === 0 || busyAction) return;
     setBusyAction(action);
     try {
@@ -87,7 +87,7 @@ export function DirectExportModal({
         },
         action
       );
-      if (action === 'download-html') {
+      if (action === 'download-pdf' || action === 'download-html') {
         onClose();
       }
     } finally {
@@ -132,7 +132,7 @@ export function DirectExportModal({
             )}
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
               {mode === 'qp'
-                ? `Export Printable QP (${questions.length} Questions)`
+                ? `Export Question Paper PDF (${questions.length} Questions)`
                 : `Export Standalone CBT HTML (${questions.length} Questions)`}
             </h3>
           </div>
@@ -291,28 +291,42 @@ export function DirectExportModal({
               <button
                 type="button"
                 disabled={Boolean(busyAction)}
+                onClick={() => handleDownloadQP('download-html')}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-blue-500 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
+                title="Download standalone printable HTML file"
+              >
+                {busyAction === 'download-html' ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FileCode2 className="w-3.5 h-3.5 text-slate-500" />
+                )}
+                <span>HTML</span>
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(busyAction)}
                 onClick={() => handleDownloadQP('print-pdf')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-blue-500 text-slate-800 dark:text-slate-100 text-xs font-bold transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-blue-500 text-slate-800 dark:text-slate-100 text-xs font-bold transition-colors"
               >
                 {busyAction === 'print-pdf' ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
                   <Printer className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                 )}
-                <span>Print / Save PDF</span>
+                <span>Print</span>
               </button>
               <button
                 type="button"
                 disabled={Boolean(busyAction)}
-                onClick={() => handleDownloadQP('download-html')}
+                onClick={() => handleDownloadQP('download-pdf')}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors shadow-xs"
               >
-                {busyAction === 'download-html' ? (
+                {busyAction === 'download-pdf' ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
                   <Download className="w-3.5 h-3.5" />
                 )}
-                <span>Download Printable Page</span>
+                <span>Download PDF</span>
               </button>
             </>
           ) : (

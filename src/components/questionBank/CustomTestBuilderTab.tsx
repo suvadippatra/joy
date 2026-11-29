@@ -50,26 +50,59 @@ function shuffleArray<T>(items: T[]): T[] {
 
 export function CustomTestBuilderTab({ bank, initialPreset }: CustomTestBuilderTabProps) {
   const navigate = useNavigate();
+  const draftStorageKey = `qb_custom_test_draft_${bank.portal.id}`;
 
-  const [selectedFields, setSelectedFields] = useState<string[]>(initialPreset?.fields || []);
-  const [selectedSubFieldCodes, setSelectedSubFieldCodes] = useState<string[]>(
-    initialPreset?.subFieldCodes || []
+  const savedDraft = useMemo(() => {
+    if (initialPreset) return null;
+    try {
+      const raw = sessionStorage.getItem(draftStorageKey);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, [draftStorageKey, initialPreset]);
+
+  const [selectedFields, setSelectedFields] = useState<string[]>(
+    initialPreset?.fields || savedDraft?.selectedFields || []
   );
-  const [selectedTags, setSelectedTags] = useState<string[]>(initialPreset?.tags || []);
-  const [selectedExams, setSelectedExams] = useState<string[]>(initialPreset?.exams || []);
-  const [selectedYears, setSelectedYears] = useState<number[]>(initialPreset?.years || []);
-  const [questionType, setQuestionType] = useState<'ALL' | QuestionType>('ALL');
+  const [selectedSubFieldCodes, setSelectedSubFieldCodes] = useState<string[]>(
+    initialPreset?.subFieldCodes || savedDraft?.selectedSubFieldCodes || []
+  );
+  const [selectedTags, setSelectedTags] = useState<string[]>(
+    initialPreset?.tags || savedDraft?.selectedTags || []
+  );
+  const [selectedExams, setSelectedExams] = useState<string[]>(
+    initialPreset?.exams || savedDraft?.selectedExams || []
+  );
+  const [selectedYears, setSelectedYears] = useState<number[]>(
+    initialPreset?.years || savedDraft?.selectedYears || []
+  );
+  const [questionType, setQuestionType] = useState<'ALL' | QuestionType>(
+    savedDraft?.questionType || 'ALL'
+  );
 
-  const [selectionMode, setSelectionMode] = useState<'auto' | 'manual'>('auto');
-  const [manualPickedIds, setManualPickedIds] = useState<string[]>([]);
+  const [selectionMode, setSelectionMode] = useState<'auto' | 'manual'>(
+    savedDraft?.selectionMode || 'auto'
+  );
+  const [manualPickedIds, setManualPickedIds] = useState<string[]>(
+    savedDraft?.manualPickedIds || []
+  );
   const [manualSearchQuery, setManualSearchQuery] = useState<string>('');
   const [manualVisibleLimit, setManualVisibleLimit] = useState<number>(40);
 
-  const [requestedCountInput, setRequestedCountInput] = useState<string>('20');
-  const [timerMode, setTimerMode] = useState<TimerMode>('countdown');
-  const [durationMinutesInput, setDurationMinutesInput] = useState<string>('45');
-  const [randomizeOrder, setRandomizeOrder] = useState<boolean>(true);
-  const [customTitle, setCustomTitle] = useState<string>('');
+  const [requestedCountInput, setRequestedCountInput] = useState<string>(
+    savedDraft?.requestedCountInput || '20'
+  );
+  const [timerMode, setTimerMode] = useState<TimerMode>(
+    savedDraft?.timerMode || 'countdown'
+  );
+  const [durationMinutesInput, setDurationMinutesInput] = useState<string>(
+    savedDraft?.durationMinutesInput || '45'
+  );
+  const [randomizeOrder, setRandomizeOrder] = useState<boolean>(
+    savedDraft?.randomizeOrder ?? true
+  );
+  const [customTitle, setCustomTitle] = useState<string>(savedDraft?.customTitle || '');
   const [subFieldSearch, setSubFieldSearch] = useState<string>('');
   const [tagSearch, setTagSearch] = useState<string>('');
   const [physicsConstants, setPhysicsConstants] = useState<PhysicsConstant[]>(() =>
@@ -80,6 +113,47 @@ export function CustomTestBuilderTab({ bank, initialPreset }: CustomTestBuilderT
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [exportModalMode, setExportModalMode] = useState<DirectExportMode>('qp');
   const [exportTargetQuestions, setExportTargetQuestions] = useState<QuestionRecord[]>([]);
+
+  // Persist builder work-in-progress to sessionStorage
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(
+        draftStorageKey,
+        JSON.stringify({
+          selectedFields,
+          selectedSubFieldCodes,
+          selectedTags,
+          selectedExams,
+          selectedYears,
+          questionType,
+          selectionMode,
+          manualPickedIds,
+          requestedCountInput,
+          timerMode,
+          durationMinutesInput,
+          randomizeOrder,
+          customTitle,
+        })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [
+    draftStorageKey,
+    selectedFields,
+    selectedSubFieldCodes,
+    selectedTags,
+    selectedExams,
+    selectedYears,
+    questionType,
+    selectionMode,
+    manualPickedIds,
+    requestedCountInput,
+    timerMode,
+    durationMinutesInput,
+    randomizeOrder,
+    customTitle,
+  ]);
 
   const handleConstantsChange = (next: PhysicsConstant[]) => {
     setPhysicsConstants(next);

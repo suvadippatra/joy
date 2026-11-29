@@ -70,7 +70,7 @@ export const QuestionCard = memo(function QuestionCard({
       >
         {/* Left / Primary Column: Stem + MCQ Options or NAT Box */}
         <div className="flex-1 min-w-0 w-full space-y-2.5 sm:space-y-3 overflow-hidden">
-          <div className="text-sm sm:text-[15px] text-slate-800 dark:text-slate-100 leading-relaxed min-w-0 overflow-x-auto">
+          <div className="text-sm sm:text-[15px] text-slate-800 dark:text-slate-100 leading-relaxed min-w-0 cbt-no-vscroll">
             <MathText text={question.questionText} />
           </div>
 
@@ -87,7 +87,7 @@ export const QuestionCard = memo(function QuestionCard({
                 return (
                   <div
                     key={`${opt.label}-${optIdx}`}
-                    className={`rounded-xl border px-2.5 sm:px-3 py-2 text-xs sm:text-sm flex items-start gap-2 transition-colors min-w-0 overflow-hidden ${
+                    className={`rounded-xl border px-3 py-2.5 text-xs sm:text-sm flex items-center gap-2.5 transition-colors min-w-0 overflow-hidden ${
                       isCorrectOpt
                         ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 dark:border-emerald-600 text-slate-900 dark:text-slate-100'
                         : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-slate-700 dark:text-slate-200'
@@ -102,7 +102,7 @@ export const QuestionCard = memo(function QuestionCard({
                     >
                       ({opt.label})
                     </span>
-                    <div className="min-w-0 flex-1 space-y-1.5 leading-relaxed overflow-x-auto">
+                    <div className="min-w-0 flex-1 space-y-1.5 leading-relaxed cbt-no-vscroll py-0.5">
                       {opt.text && <MathText text={opt.text} inline />}
                       {opt.imageUrl && (
                         <ZoomableImage
@@ -113,7 +113,7 @@ export const QuestionCard = memo(function QuestionCard({
                       )}
                     </div>
                     {isCorrectOpt && (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     )}
                   </div>
                 );
@@ -236,7 +236,7 @@ export const QuestionCard = memo(function QuestionCard({
             </span>
           </div>
           {question.solutionText && (
-            <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed min-w-0 overflow-x-auto break-words">
+            <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed min-w-0 cbt-no-vscroll break-words">
               <MathText text={question.solutionText} />
             </div>
           )}

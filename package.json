@@ -20,6 +20,8 @@
     "date-fns": "^4.4.0",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^4.2.1",
     "katex": "^0.18.7",
     "leaflet": "^1.9.4",
     "localforage": "^1.10.0",

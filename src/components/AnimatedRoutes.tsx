@@ -18,6 +18,7 @@ const CBTMaker = lazy(() => import('../pages/CBTMaker'));
 const DocStudio = lazy(() => import('../pages/DocStudio'));
 const QPMaker = lazy(() => import('../pages/QPMaker'));
 const WeatherPage = lazy(() => import('../pages/WeatherPage'));
+const PdfToolsPage = lazy(() => import('../pages/PdfToolsPage'));
 
 function RouteLoader() {
   return (
@@ -60,6 +61,8 @@ export function AnimatedRoutes() {
         <Route path="/qp-maker" element={<QPMaker />} />
         <Route path="/doc-studio" element={<DocStudio />} />
         <Route path="/notebook" element={<DocStudio />} />
+        <Route path="/pdf-tools" element={<PageTransition key="pdf-tools"><PdfToolsPage /></PageTransition>} />
+        <Route path="/pdf-tools/:toolId" element={<PageTransition key={location.pathname}><PdfToolsPage /></PageTransition>} />
         <Route path="/weather" element={<WeatherPage />} />
         <Route path="/aakash" element={<WeatherPage />} />
         <Route path="*" element={<PageTransition key="fallback"><Home /></PageTransition>} />

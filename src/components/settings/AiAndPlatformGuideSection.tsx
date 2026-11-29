@@ -328,6 +328,27 @@ export function AiAndPlatformGuideSection() {
             </code>
           </p>
         </div>
+
+        {/* Section 3: PDF Tools Suite Reference (100% RAM-Only, Zero Stored Media) */}
+        <div className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20 p-3.5 space-y-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-extrabold text-slate-900 dark:text-slate-100">
+              PDF Tools Suite Reference (12 Subpages · Zero Media Stored)
+            </span>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-600/15 text-emerald-700 dark:text-emerald-300">
+              Volatile RAM Only
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-600 dark:text-slate-400">
+            <div><strong className="text-slate-900 dark:text-slate-200">Booklet Imposition:</strong> 4n saddle-stitch signature imposition with spine gap, outer margin, fold line &amp; signature headers on A4 Landscape 2-up sheets.</div>
+            <div><strong className="text-slate-900 dark:text-slate-200">N-up Sheet Layout:</strong> Places 2-up, 4-up, 6-up, 9-up, or custom rows×cols source pages onto A4/Letter sheets.</div>
+            <div><strong className="text-slate-900 dark:text-slate-200">PDF Merge &amp; Split:</strong> Combine multiple PDFs in custom order, or split by ranges (1-3, 5), fixed page intervals, or single extract.</div>
+            <div><strong className="text-slate-900 dark:text-slate-200">Rearrange &amp; Compress:</strong> Reorder, duplicate, reverse, or delete pages; repack object streams &amp; strip metadata to shrink file size.</div>
+            <div><strong className="text-slate-900 dark:text-slate-200">Add / Remove Watermark:</strong> Apply Text, Custom Image, or password-unlocked Default Vault Logo watermarks; clean /Annots, keyword text, XObjects, or precision X/Y/W/H boxes.</div>
+            <div><strong className="text-slate-900 dark:text-slate-200">Stamp, Unlock, Image &amp; Invert:</strong> Add vector VERIFIED seals, decrypt password-locked PDFs, render 72–300 DPI PNG/JPEGs, or invert PDF colors for dark-mode reading.</div>
+            <div><strong className="text-slate-900 dark:text-slate-200">+RAM &amp; Purge RAM Buttons:</strong> <code>+RAM</code> keeps an output buffer in memory to chain into another PDF tool; <code>Purge RAM</code> zeroes and releases all memory buffers immediately.</div>
+          </div>
+        </div>
       </section>
     </div>
   );

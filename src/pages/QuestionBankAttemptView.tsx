@@ -13,6 +13,8 @@ import {
   X,
   FileText,
   FileCode2,
+  Download,
+  Loader2,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -40,6 +42,7 @@ import { MathText, QuestionDiagram, ZoomableImage } from '../components/question
 import { QuestionIdEyeToggle } from '../components/questionBank/QuestionIdEyeToggle';
 import { AttemptPrintSheet } from '../components/questionBank/AttemptPrintSheet';
 import { DirectExportModal, DirectExportMode } from '../components/questionBank/DirectExportModal';
+import { downloadElementAsPdf } from '../utils/pdfDocumentExporter';
 
 type ReviewFilter = 'all' | GradedOutcome;
 
@@ -63,6 +66,7 @@ export default function QuestionBankAttemptView() {
   const [includeResponsesInPrint, setIncludeResponsesInPrint] = useState(true);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [exportModalMode, setExportModalMode] = useState<DirectExportMode>('qp');
+  const [downloadingReportPdf, setDownloadingReportPdf] = useState(false);
 
   const handleBack = useCallback(() => {
     navigate(`/bank/${portalId}/history`);
@@ -100,6 +104,24 @@ export default function QuestionBankAttemptView() {
       window.setTimeout(cleanup, 1200);
     }, 80);
   }, []);
+
+  const handleDownloadReportPdf = useCallback(async () => {
+    if (downloadingReportPdf || !attempt) return;
+    const sheetEl = document.querySelector('.qb-print-only') as HTMLElement | null;
+    if (!sheetEl) {
+      handlePrint();
+      return;
+    }
+    setDownloadingReportPdf(true);
+    try {
+      const safeTitle = (attempt.testTitle || 'Exam_Report')
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .replace(/_+/g, '_');
+      await downloadElementAsPdf(sheetEl, `${safeTitle}_Report.pdf`);
+    } finally {
+      setDownloadingReportPdf(false);
+    }
+  }, [downloadingReportPdf, attempt, handlePrint]);
 
   const isWaitingForSheets = Boolean(
     attempt && bank && bank.questions.length === 0 && !areBundledSheetsLoaded()
@@ -227,7 +249,7 @@ export default function QuestionBankAttemptView() {
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-400 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors"
               >
                 <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                <span>Download QP (English)</span>
+                <span>Download QP PDF</span>
               </button>
 
               <button
@@ -244,10 +266,24 @@ export default function QuestionBankAttemptView() {
 
               <button
                 type="button"
-                onClick={handlePrint}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition-colors"
+                disabled={downloadingReportPdf}
+                onClick={handleDownloadReportPdf}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs sm:text-sm font-semibold transition-colors"
               >
-                <Printer className="w-4 h-4" />
+                {downloadingReportPdf ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Download className="w-4 h-4" />
+                )}
+                <span>Report PDF</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-400 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors"
+              >
+                <Printer className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>Print Report</span>
               </button>
 
@@ -597,7 +633,7 @@ export default function QuestionBankAttemptView() {
                       return (
                         <div className={hasDiagram ? 'flex flex-col md:flex-row gap-4 items-start min-w-0' : 'space-y-3 min-w-0'}>
                           <div className={hasDiagram ? 'flex-1 min-w-0 space-y-3 w-full overflow-hidden' : 'space-y-3 min-w-0 overflow-hidden'}>
-                            <div className="text-sm sm:text-[15px] text-slate-800 dark:text-slate-100 leading-relaxed min-w-0 overflow-x-auto">
+                            <div className="text-sm sm:text-[15px] text-slate-800 dark:text-slate-100 leading-relaxed min-w-0 cbt-no-vscroll">
                               <MathText text={q.questionText} />
                             </div>
 
@@ -625,10 +661,10 @@ export default function QuestionBankAttemptView() {
                                   return (
                                     <div
                                       key={`${opt.label}-${optIdx}`}
-                                      className={`rounded-xl border px-3 py-2 text-xs sm:text-sm flex items-start gap-2 min-w-0 overflow-hidden ${cls}`}
+                                      className={`rounded-xl border px-3 py-2.5 text-xs sm:text-sm flex items-center gap-2.5 min-w-0 overflow-hidden ${cls}`}
                                     >
                                       <span className="font-bold uppercase shrink-0">({opt.label})</span>
-                                      <div className="min-w-0 flex-1 space-y-1.5 overflow-x-auto">
+                                      <div className="min-w-0 flex-1 space-y-1.5 cbt-no-vscroll py-0.5">
                                         {opt.text && <MathText text={opt.text} inline />}
                                         {opt.imageUrl && (
                                           <ZoomableImage
@@ -639,10 +675,10 @@ export default function QuestionBankAttemptView() {
                                         )}
                                       </div>
                                       {isKey && (
-                                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                       )}
                                       {isUser && !isKey && (
-                                        <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                                        <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                                       )}
                                     </div>
                                   );
@@ -680,7 +716,7 @@ export default function QuestionBankAttemptView() {
                       </div>
 
                       {q.solutionText && (
-                        <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed pt-1 min-w-0 overflow-x-auto break-words">
+                        <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed pt-1 min-w-0 cbt-no-vscroll break-words">
                           <MathText text={q.solutionText} />
                         </div>
                       )}

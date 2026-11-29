@@ -658,10 +658,44 @@ html.font-mode-premium .qp-maker-root #zlabel {
 }
 
 /* ==========================================================================
-   Page-by-Page Print Standards (Strict 1:1 Page Previews)
-   Ensures ONLY the sheet previews are printed, exactly 1 page per sheet,
-   with no clipped headers, toolbars, sidebars or overflowing scroll desks.
+   Math & Equation Box Vertical Space (Prevents Vertical Scrollbars in Boxes)
    ========================================================================== */
+.cbt-rendered-content {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  overflow-y: visible;
+}
+
+.cbt-rendered-content .katex {
+  line-height: 1.35;
+}
+
+.cbt-rendered-content .katex-display {
+  margin: 0.55em 0 !important;
+  padding: 0.25em 0;
+  overflow-x: auto;
+  overflow-y: hidden !important;
+}
+
+.cbt-no-vscroll {
+  overflow-x: auto;
+  overflow-y: hidden !important;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+/* ==========================================================================
+   Page-by-Page Print Standards (Scoped per active print mode)
+   ========================================================================== */
+.qb-print-only,
+.qp-direct-print-root {
+  display: none;
+}
+
 @media print {
   @page {
     margin: 0;
@@ -676,26 +710,60 @@ html.font-mode-premium .qp-maker-root #zlabel {
     width: 100% !important;
     height: auto !important;
     overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
-  /* Hide all app chrome, headers, toolbars, selection docks, and modals */
-  header,
-  nav,
-  .notebook-toolbar,
-  .notebook-image-toolbar,
-  .notebook-caption-popover,
-  .notebook-preview-dock,
-  .preview-selection-toolbar,
-  button,
-  .print\:hidden {
+  /* 1. Question Bank Academic Print Sheet Mode */
+  body.qb-printing .qb-screen-only,
+  body.qb-printing header,
+  body.qb-printing nav {
     display: none !important;
   }
 
-  /* Reset layout container to cleanly stream pages */
-  #root,
-  main,
-  .flex-col,
-  .split-pane {
+  body.qb-printing .qb-print-only {
+    display: block !important;
+    padding: 14mm 15mm !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.qb-printing .qb-print-only section {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* 2. Direct Question Paper Export Print Mode */
+  body.qp-direct-printing #root {
+    display: none !important;
+  }
+
+  body.qp-direct-printing .qp-direct-print-root {
+    display: block !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  /* 3. Doc Studio Print Mode (only when not in qb-printing or qp-direct-printing) */
+  body:not(.qb-printing):not(.qp-direct-printing) header,
+  body:not(.qb-printing):not(.qp-direct-printing) nav,
+  body:not(.qb-printing):not(.qp-direct-printing) .notebook-toolbar,
+  body:not(.qb-printing):not(.qp-direct-printing) .notebook-image-toolbar,
+  body:not(.qb-printing):not(.qp-direct-printing) .notebook-caption-popover,
+  body:not(.qb-printing):not(.qp-direct-printing) .notebook-preview-dock,
+  body:not(.qb-printing):not(.qp-direct-printing) .preview-selection-toolbar,
+  body:not(.qb-printing):not(.qp-direct-printing) button,
+  body:not(.qb-printing):not(.qp-direct-printing) .print\:hidden {
+    display: none !important;
+  }
+
+  body:not(.qb-printing):not(.qp-direct-printing) #root,
+  body:not(.qb-printing):not(.qp-direct-printing) main,
+  body:not(.qb-printing):not(.qp-direct-printing) .flex-col,
+  body:not(.qb-printing):not(.qp-direct-printing) .split-pane {
     height: auto !important;
     overflow: visible !important;
     display: block !important;
@@ -734,35 +802,8 @@ html.font-mode-premium .qp-maker-root #zlabel {
     break-inside: avoid !important;
   }
 
-  /* Hide page number badge badge floating on desk */
+  /* Hide page number badge floating on desk */
   .page-frame-wrapper > div:last-child {
     display: none !important;
-  }
-}
-
-/* ==========================================================================
-   Question Bank Academic Print Sheet
-   ========================================================================== */
-.qb-print-only {
-  display: none;
-}
-
-@media print {
-  body.qb-printing .qb-screen-only {
-    display: none !important;
-  }
-
-  body.qb-printing .qb-print-only {
-    display: block !important;
-    padding: 14mm 15mm !important;
-    background: #ffffff !important;
-    color: #0f172a !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-
-  body.qb-printing .qb-print-only section {
-    page-break-inside: avoid;
-    break-inside: avoid;
   }
 }

@@ -1576,8 +1576,21 @@ export default function QPMaker() {
         sheet.appendChild(cell);
         vp.appendChild(sheet);
         if ($('pbar-info')) $('pbar-info').textContent = `Flow · ${orient}`;
+        try {
+          localStorage.setItem(
+            'qp_maker_saved_state_v1',
+            JSON.stringify({ exam: S.exam, sections: S.sections })
+          );
+        } catch {}
         return;
       }
+
+      try {
+        localStorage.setItem(
+          'qp_maker_saved_state_v1',
+          JSON.stringify({ exam: S.exam, sections: S.sections })
+        );
+      } catch {}
 
       const pages = paginateItems(orient, n);
       const totalPages = pages.length;
@@ -2650,11 +2663,25 @@ export default function QPMaker() {
       toast('Question restored from Recycle Bin!');
     };
 
-    // Boot: load KaTeX + JSZip then render Demo QPF
+    // Boot: load KaTeX + JSZip then restore user draft (or Demo QPF on first visit)
     Promise.all([
       loadScript('qp-katex-js', `${import.meta.env.BASE_URL}libs/katex.min.js`),
       loadScript('qp-jszip-js', `${import.meta.env.BASE_URL}libs/jszip.min.js`)
     ]).then(() => {
+      try {
+        const savedRaw = localStorage.getItem('qp_maker_saved_state_v1');
+        if (savedRaw) {
+          const parsed = JSON.parse(savedRaw);
+          if (parsed && parsed.exam && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
+            S.exam = { ...S.exam, ...parsed.exam };
+            S.sections = parsed.sections;
+            pushExamForm();
+            renderSections();
+            renderPreview();
+            return;
+          }
+        }
+      } catch {}
       applyQPF(DEMO_QPF);
     });
 

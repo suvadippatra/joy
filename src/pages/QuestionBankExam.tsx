@@ -160,16 +160,10 @@ export default function QuestionBankExam() {
   const totalCountdownSeconds = session ? session.durationMinutes * 60 : 0;
   const remainingSeconds = Math.max(0, totalCountdownSeconds - elapsedSeconds);
 
-  // Sync fullscreen state & attempt auto-fullscreen on mount
+  // Sync fullscreen state with browser
   useEffect(() => {
     const syncFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', syncFs);
-
-    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-      document.documentElement.requestFullscreen().catch(() => {
-        // Browsers may block non-gesture fullscreen; header toggle remains available
-      });
-    }
 
     return () => {
       document.removeEventListener('fullscreenchange', syncFs);
@@ -727,7 +721,7 @@ export default function QuestionBankExam() {
                       }
                     >
                       <div
-                        className={`${fontScale.stemClass} text-slate-900 dark:text-slate-100 leading-relaxed min-w-0 overflow-x-auto`}
+                        className={`${fontScale.stemClass} text-slate-900 dark:text-slate-100 leading-relaxed min-w-0 cbt-no-vscroll`}
                       >
                         <MathText text={currentQuestion.questionText} />
                       </div>
@@ -755,14 +749,14 @@ export default function QuestionBankExam() {
                                       updateCurrentAnswer(opt.label);
                                     }
                                   }}
-                                  className={`w-full text-left rounded-xl border p-3 sm:p-3.5 flex items-start gap-3 transition-all cursor-pointer min-w-0 overflow-hidden ${
+                                  className={`w-full text-left rounded-xl border p-3 sm:p-3.5 flex items-center gap-3 transition-all cursor-pointer min-w-0 overflow-hidden ${
                                     isSelected
                                       ? 'border-blue-600 bg-blue-50/80 dark:bg-blue-950/40 dark:border-blue-500 ring-1 ring-blue-600/30'
                                       : 'border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30 hover:border-blue-400 dark:hover:border-blue-600'
                                   }`}
                                 >
                                   <span
-                                    className={`w-6 h-6 rounded-full border text-xs font-bold uppercase flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                                    className={`w-6 h-6 rounded-full border text-xs font-bold uppercase flex items-center justify-center shrink-0 transition-colors ${
                                       isSelected
                                         ? 'bg-blue-600 border-blue-600 text-white'
                                         : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300'
@@ -771,7 +765,7 @@ export default function QuestionBankExam() {
                                     {opt.label}
                                   </span>
                                   <div
-                                    className={`min-w-0 flex-1 space-y-1.5 ${fontScale.optClass} text-slate-800 dark:text-slate-100 leading-relaxed overflow-x-auto`}
+                                    className={`min-w-0 flex-1 space-y-1.5 ${fontScale.optClass} text-slate-800 dark:text-slate-100 leading-relaxed cbt-no-vscroll py-0.5`}
                                   >
                                     {opt.text && <MathText text={opt.text} inline />}
                                     {opt.imageUrl && (

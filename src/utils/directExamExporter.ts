@@ -8,6 +8,7 @@ import {
 import { compileCBTHTML, formatContent, triggerHtmlDownload } from './cbtCompiler';
 import { sanitizeSvgMarkup } from './svgSanitizer';
 import { getOfflineKatexFontCss, warmUpKatexFontCache } from './katexFontBridge';
+import { downloadHtmlStringAsPdf, printHtmlDocumentInDom } from './pdfDocumentExporter';
 
 export interface DirectQPExportConfig {
   institutionHeading: string;
@@ -547,7 +548,7 @@ export async function buildPrintableQPHtml(
 export async function exportQuestionsToPrintableQP(
   questions: QuestionRecord[],
   config: DirectQPExportConfig,
-  action: 'download-html' | 'print-pdf'
+  action: 'download-pdf' | 'download-html' | 'print-pdf'
 ): Promise<void> {
   const { html, filename } = await buildPrintableQPHtml(questions, config);
 
@@ -556,34 +557,13 @@ export async function exportQuestionsToPrintableQP(
     return;
   }
 
-  try {
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentWindow?.document;
-    if (doc) {
-      doc.open();
-      doc.write(html);
-      doc.close();
-      setTimeout(() => {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-        setTimeout(() => {
-          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-        }, 4000);
-      }, 350);
-    } else {
-      triggerHtmlDownload(filename, html);
-    }
-  } catch {
-    triggerHtmlDownload(filename, html);
+  if (action === 'download-pdf') {
+    const pdfFilename = filename.replace(/\.html$/i, '.pdf');
+    await downloadHtmlStringAsPdf(html, pdfFilename);
+    return;
   }
+
+  printHtmlDocumentInDom(html);
 }
 
 function mapQuestionRecordToCBTQuestion(

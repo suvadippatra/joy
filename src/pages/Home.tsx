@@ -267,17 +267,19 @@ export default function Home() {
         <div className="flex items-center justify-between gap-2 flex-nowrap w-full">
           <div className="flex items-center gap-2 min-w-0">
             <GraduationCap size={22} className="text-blue-600 dark:text-blue-400 shrink-0" />
-            <h2 className="text-lg sm:text-2xl font-bold text-slate-800 dark:text-slate-100 truncate">
+            <h2 className="text-lg sm:text-2xl font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">
               12th Level
             </h2>
           </div>
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <Link 
               to="/reports"
-              className="flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors shadow-md shadow-emerald-500/20 whitespace-nowrap"
+              title="Reports"
+              aria-label="Reports"
+              className="flex items-center justify-center gap-1.5 p-2.5 sm:px-4 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors shadow-md shadow-emerald-500/20 whitespace-nowrap"
             >
-              <span className="text-sm sm:text-base">📊</span>
-              <span>Reports</span>
+              <span className="text-sm sm:text-base leading-none">📊</span>
+              <span className="hidden sm:inline">Reports</span>
             </Link>
             
             <input 
@@ -289,10 +291,12 @@ export default function Home() {
             />
             <button 
               onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors shadow-md shadow-blue-500/20 whitespace-nowrap"
+              title="Import HTML Test"
+              aria-label="Import HTML Test"
+              className="flex items-center justify-center gap-1.5 p-2.5 sm:px-4 sm:py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors shadow-md shadow-blue-500/20 whitespace-nowrap"
             >
-              <Upload size={15} />
-              <span>Import HTML Test</span>
+              <Upload size={16} />
+              <span className="hidden sm:inline">Import HTML Test</span>
             </button>
           </div>
         </div>
@@ -326,7 +330,7 @@ export default function Home() {
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <Database size={20} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
-              <h2 className="text-lg sm:text-2xl font-bold text-slate-800 dark:text-slate-100 truncate">
+              <h2 className="text-[15px] min-[390px]:text-base sm:text-2xl font-bold text-slate-800 dark:text-slate-100 leading-tight">
                 Question Bank &amp; Selective Exam Portals
               </h2>
             </div>
@@ -378,68 +382,84 @@ export default function Home() {
             Studio &amp; Miscellaneous
           </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
             <Link
               to="/qp-maker"
-              className="md:col-span-2 relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-indigo-600 via-blue-600 to-violet-600 text-white shadow-lg shadow-indigo-500/15 hover:shadow-xl hover:shadow-indigo-500/25 hover:-translate-y-0.5 transition-all duration-300 flex items-center justify-between gap-4 group"
+              className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-indigo-200/80 dark:border-indigo-800/50 hover:border-indigo-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
             >
-              <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.12)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.12)_1px,transparent_1px)] bg-[size:18px_18px] opacity-20" />
-              <div className="relative z-10 flex flex-col gap-1">
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-md bg-white/20 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider">
-                    QPF v1.1 · বাংলা ও English LaTeX
-                  </span>
-                </div>
-                <h3 className="text-base sm:text-xl font-black tracking-tight flex items-center gap-2 mt-0.5">
-                  <span>প্রশ্নপত্র Maker (Question Paper Studio)</span>
-                  <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
-                </h3>
-                <p className="text-xs sm:text-sm text-blue-100 font-medium max-w-xl">
-                  Create printable A4 school &amp; board question papers with Bengali/English fractions ($\frac&#123;লব&#125;&#123;হর&#125;$, [EQ:\frac&#123;৩&#125;&#123;৪&#125;]), diagrams, OR linking, Auto-fit, .odt &amp; PDF export.
-                </p>
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block truncate">
+                  A4 Print Studio
+                </span>
+                <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 block truncate">
+                  Question Paper Maker
+                </span>
               </div>
-              <div className="relative z-10 flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/15 backdrop-blur-sm border border-white/25 text-white shrink-0 group-hover:scale-105 transition-transform">
-                <Printer size={26} />
-              </div>
+              <Printer size={18} className="text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform shrink-0" />
             </Link>
 
-            <div className="grid grid-cols-2 md:grid-cols-1 gap-2.5 sm:gap-3">
-              <Link
-                to="/maker"
-                className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-purple-200/80 dark:border-purple-800/50 hover:border-purple-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
-              >
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 block">Online Exam</span>
-                  <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">CBT Exam Maker</span>
-                </div>
-                <Sparkles size={18} className="text-purple-600 dark:text-purple-400 group-hover:scale-110 transition-transform shrink-0" />
-              </Link>
+            <Link
+              to="/maker"
+              className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-purple-200/80 dark:border-purple-800/50 hover:border-purple-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
+            >
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 block truncate">
+                  Online Exam
+                </span>
+                <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 block truncate">
+                  CBT Exam Maker
+                </span>
+              </div>
+              <Sparkles size={18} className="text-purple-600 dark:text-purple-400 group-hover:scale-110 transition-transform shrink-0" />
+            </Link>
 
-              <Link
-                to="/doc-studio"
-                className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-emerald-200/80 dark:border-emerald-800/50 hover:border-emerald-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
-              >
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">Research &amp; Notes</span>
-                  <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">Document Studio</span>
-                </div>
-                <FileText size={18} className="text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
-              </Link>
+            <Link
+              to="/doc-studio"
+              className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-emerald-200/80 dark:border-emerald-800/50 hover:border-emerald-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
+            >
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block truncate">
+                  Research &amp; Notes
+                </span>
+                <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 block truncate">
+                  Document Studio
+                </span>
+              </div>
+              <FileText size={18} className="text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
+            </Link>
 
-              {miscSubjects.map((subject) => (
-                <Link
-                  key={subject}
-                  to={`/subject/${subject.toLowerCase()}`}
-                  className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-slate-200 dark:border-slate-700 hover:border-blue-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
-                >
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">General</span>
-                    <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">{subject}</span>
-                  </div>
-                  <Layers size={18} className="text-blue-600 dark:text-blue-400 shrink-0" />
-                </Link>
-              ))}
-            </div>
+            <Link
+              to="/pdf-tools"
+              className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-amber-200/80 dark:border-amber-800/50 hover:border-amber-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
+            >
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 block truncate">
+                  12 RAM-Only Tools
+                </span>
+                <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 block truncate">
+                  PDF Tools Suite
+                </span>
+              </div>
+              <BookOpen size={18} className="text-amber-600 dark:text-amber-400 group-hover:scale-110 transition-transform shrink-0" />
+            </Link>
+
+            {miscSubjects.map((subject) => (
+              <Link
+                key={subject}
+                to={`/subject/${subject.toLowerCase()}`}
+                className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-slate-200 dark:border-slate-700 hover:border-blue-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
+              >
+                <div className="min-w-0">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block truncate">
+                    General
+                  </span>
+                  <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 block truncate">
+                    {subject}
+                  </span>
+                </div>
+                <Layers size={18} className="text-blue-600 dark:text-blue-400 shrink-0" />
+              </Link>
+            ))}
           </div>
         </section>
 

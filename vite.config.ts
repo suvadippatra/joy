@@ -16,7 +16,7 @@ export default defineConfig(() => {
       react(), 
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg', 'logo.png', 'logo.jpeg', 'libs/**/*', 'fonts/**/*'],
         manifest: {
           name: 'CBT Hub',
