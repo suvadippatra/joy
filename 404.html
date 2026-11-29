@@ -22,8 +22,24 @@
 
     <!-- Local Offline KaTeX & Fonts -->
     <link rel="stylesheet" href="/joy/libs/katex.min.css">
-    <script type="module" crossorigin src="/joy/assets/index-BgF-Qr-a.js"></script>
-    <link rel="stylesheet" crossorigin href="/joy/assets/index-DB9O_OnU.css">
+    <script>
+      (function() {
+        try {
+          var root = document.documentElement;
+          var t = localStorage.getItem('cbt-theme');
+          var dark = t === 'dark' || (t === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          root.classList.remove('light', 'dark');
+          root.classList.add(dark ? 'dark' : 'light');
+          var f = localStorage.getItem('vite-ui-font-mode');
+          root.classList.remove('font-mode-normal', 'font-mode-bold', 'font-mode-premium');
+          if (f === 'bold') root.classList.add('font-mode-bold');
+          else if (f === 'latex-premium') root.classList.add('font-mode-premium');
+          else root.classList.add('font-mode-normal');
+        } catch (e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="/joy/assets/index-Cdznnv3T.js"></script>
+    <link rel="stylesheet" crossorigin href="/joy/assets/index-9atdB-9Z.css">
   <link rel="manifest" href="/joy/manifest.webmanifest"></head>
   <body>
     <div id="root"></div>
