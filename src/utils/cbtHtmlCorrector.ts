@@ -15,6 +15,7 @@ import { getOfflineKatexFontCss } from './katexFontBridge';
 
 export interface CbtCorrectorOptions {
   useLatexFont?: boolean;
+  fontMode?: 'normal' | 'bold' | 'latex-premium';
 }
 
 // Strip all @font-face rules from katex.min.css once at module load time!
@@ -62,11 +63,14 @@ export function prepareTestHtmlForViewer(rawHtml: string, options?: CbtCorrector
   html = html.replace(/window\.mathRenderEngine\s*=\s*['"][^'"]*['"]/g, "window.mathRenderEngine = 'katex_local'");
 
   // 6. Font Preference Setting (Immediate fallback stack prevents FOIT whether useLatexFont is true or false)
-  const useLatexFont = options?.useLatexFont ?? true;
+  const fontMode = options?.fontMode;
+  const useLatexFont = fontMode ? fontMode === 'latex-premium' || Boolean(options?.useLatexFont) : (options?.useLatexFont ?? true);
+  const isBoldMode = fontMode === 'bold';
   const defaultBodyFont =
     "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-  const latexBodyFont = "'KaTeX_Main', Georgia, 'Times New Roman', Times, serif";
+  const latexBodyFont = "'KaTeX_Main', 'DM Serif Text', 'Tiro Bangla', Georgia, 'Times New Roman', Times, serif";
   const fontStr = useLatexFont ? latexBodyFont : defaultBodyFont;
+  const boldWeightRule = isBoldMode ? 'font-weight: 600 !important;' : '';
   html = html.replace(
     /(?:const|let|var)\s+Q_FONT_FAMILY\s*=\s*["'][^"']*["'];/g,
     `const Q_FONT_FAMILY = "${fontStr}";`
@@ -89,6 +93,7 @@ export function prepareTestHtmlForViewer(rawHtml: string, options?: CbtCorrector
       html, body, div, span, p, li, ul, ol, h1, h2, h3, h4, label, button, input, textarea, select, table, tr, td, th,
       .question-content, .q-text, .opt-text, .question-container, .option-item, .q-num-inline, .nat-container, .q-block-item, .nat-input, .inst-container, .inst-section {
         font-family: ${fontStr} !important;
+        ${boldWeightRule}
         font-variant-numeric: lining-nums tabular-nums !important;
         font-feature-settings: "lnum" 1, "tnum" 1 !important;
         visibility: visible !important;

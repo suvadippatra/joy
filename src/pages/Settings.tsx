@@ -562,19 +562,28 @@ export default function Settings() {
                       id: 'normal' as AppFontMode,
                       label: 'Normal Text Font',
                       sample: 'Clean Sans-Serif (Default)',
-                      className: 'font-sans font-normal',
+                      sampleStyle: {
+                        fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+                        fontWeight: 400,
+                      } as React.CSSProperties,
                     },
                     {
                       id: 'bold' as AppFontMode,
                       label: 'Bold Text Font',
                       sample: 'High-Contrast Medium/Bold',
-                      className: 'font-sans font-bold',
+                      sampleStyle: {
+                        fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+                        fontWeight: 700,
+                      } as React.CSSProperties,
                     },
                     {
                       id: 'latex-premium' as AppFontMode,
                       label: 'Premium Academic Serif',
                       sample: 'KaTeX Computer Modern Serif',
-                      className: 'font-serif',
+                      sampleStyle: {
+                        fontFamily: "'KaTeX_Main', 'DM Serif Text', 'Tiro Bangla', Georgia, serif",
+                        fontWeight: 400,
+                      } as React.CSSProperties,
                     },
                   ] as const
                 ).map((item) => {
@@ -585,9 +594,7 @@ export default function Settings() {
                       type="button"
                       onClick={() => {
                         setFontMode(item.id);
-                        if (item.id === 'latex-premium' && !settings.useLatexFont) {
-                          updateSetting('useLatexFont', true);
-                        }
+                        updateSetting('useLatexFont', item.id === 'latex-premium');
                       }}
                       className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
                         active
@@ -601,7 +608,11 @@ export default function Settings() {
                           <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                         )}
                       </div>
-                      <div className={`text-xs text-slate-500 dark:text-slate-400 mt-1 ${item.className}`}>
+                      <div
+                        data-font-sample="true"
+                        style={item.sampleStyle}
+                        className="text-xs text-slate-500 dark:text-slate-400 mt-1"
+                      >
                         {item.sample}
                       </div>
                     </button>

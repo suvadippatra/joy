@@ -90,6 +90,25 @@ export function ThemeProvider({
     }
   }, [fontMode]);
 
+  useEffect(() => {
+    const syncFromStorage = () => {
+      const savedTheme = localStorage.getItem(storageKey) as ThemeMode | null;
+      if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') {
+        setThemeModeState(savedTheme);
+      }
+      const savedFont = localStorage.getItem(FONT_STORAGE_KEY) as AppFontMode | null;
+      if (savedFont === 'normal' || savedFont === 'bold' || savedFont === 'latex-premium') {
+        setFontModeState(savedFont);
+      }
+    };
+    window.addEventListener('cbt_settings_changed', syncFromStorage);
+    window.addEventListener('storage', syncFromStorage);
+    return () => {
+      window.removeEventListener('cbt_settings_changed', syncFromStorage);
+      window.removeEventListener('storage', syncFromStorage);
+    };
+  }, [storageKey]);
+
   const value: ThemeProviderState = {
     theme: resolvedTheme,
     themeMode,
@@ -101,6 +120,7 @@ export function ThemeProvider({
     setFontMode: (nextFont: AppFontMode) => {
       localStorage.setItem(FONT_STORAGE_KEY, nextFont);
       setFontModeState(nextFont);
+      window.dispatchEvent(new Event('cbt_settings_changed'));
     },
   };
 

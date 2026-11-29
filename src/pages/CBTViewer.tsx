@@ -24,18 +24,18 @@ export default function CBTViewer() {
   const testFilename = test?.filename || initialTest?.filename || '';
   const testTitle = test?.title || initialTest?.title || 'Selected Test';
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const { theme } = useTheme();
+  const { theme, fontMode } = useTheme();
   const [iframeSrc, setIframeSrc] = useState<string>('');
   const [iframeSrcDoc, setIframeSrcDoc] = useState<string>(() => {
     if (!id) return '';
     const settings = JSON.parse(localStorage.getItem('cbtSettings') || '{}');
-    const useLatexFont = settings.useLatexFont ?? true;
-    const cacheKey = `${id}_${useLatexFont ? 'latex' : 'sys'}`;
+    const useLatexFont = settings.useLatexFont ?? (fontMode === 'latex-premium');
+    const cacheKey = `${id}_${fontMode}_${useLatexFont ? 'latex' : 'sys'}`;
     if (processedHtmlCache.has(cacheKey)) {
       return processedHtmlCache.get(cacheKey)!;
     }
     if (htmlMemoryCache.has(id)) {
-      const processed = prepareTestHtmlForViewer(htmlMemoryCache.get(id)!, { useLatexFont });
+      const processed = prepareTestHtmlForViewer(htmlMemoryCache.get(id)!, { useLatexFont, fontMode });
       processedHtmlCache.set(cacheKey, processed);
       return processed;
     }
@@ -111,8 +111,8 @@ export default function CBTViewer() {
     const loadTestContent = async () => {
       try {
         const settings = JSON.parse(localStorage.getItem('cbtSettings') || '{}');
-        const useLatexFont = settings.useLatexFont ?? true;
-        const cacheKey = `${id}_${useLatexFont ? 'latex' : 'sys'}`;
+        const useLatexFont = settings.useLatexFont ?? (fontMode === 'latex-premium');
+        const cacheKey = `${id}_${fontMode}_${useLatexFont ? 'latex' : 'sys'}`;
 
         // 0. If already processed in memory cache, render in 0ms without re-parsing
         if (processedHtmlCache.has(cacheKey)) {
@@ -191,7 +191,8 @@ export default function CBTViewer() {
 
         // Process HTML using instant offline corrector engine
         const processedHtml = prepareTestHtmlForViewer(html, {
-          useLatexFont: useLatexFont
+          useLatexFont: useLatexFont,
+          fontMode,
         });
 
         processedHtmlCache.set(cacheKey, processedHtml);
@@ -207,7 +208,7 @@ export default function CBTViewer() {
     return () => {
       cancelled = true;
     };
-  }, [id, testFilename, testTitle, loading]);
+  }, [id, testFilename, testTitle, loading, fontMode]);
 
   // Revoke Blob URLs on unmount
   useEffect(() => {

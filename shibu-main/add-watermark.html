@@ -161,7 +161,7 @@ input[type="text"]:focus, select:focus { border-color: var(--accent); }
           <option value="#10b981">Green</option>
           <option value="#000000">Black</option>
         </select>
-        <div style="font-size: 10px; color: var(--gold2); margin-top: 8px; line-height:1.4;">Accessing the default logo requires authentication. Ensure 'watermark.svg' exists in your repo.</div>
+        <div style="font-size: 10px; color: var(--gold2); margin-top: 8px; line-height:1.4;">Accessing the default logo requires password authentication to decrypt from vault.</div>
       </div>
 
       <!-- Shared Transform Controls -->
@@ -235,16 +235,11 @@ input[type="text"]:focus, select:focus { border-color: var(--accent); }
 <!-- TOASTS -->
 <div id="toasts" style="position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 7px; pointer-events: none; max-width: 90vw;"></div>
 
+<script src="libs/wm-vault.js"></script>
 <script>
-  // -- SHA-256 Hash of "BERA26" --
-  const DEFAULT_WM_HASH = "d89c34cb1d5083183db108522761b3bec45ac9cb159da982121ee4b4e934297c";
   let hasAuthenticatedSvg = false;
+  let unlockedSvgDataUrl = null;
   let cachedSvgBlobUrl = null;
-
-  async function hashPassword(str) {
-    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
-    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-  }
 
   function toast(msg, type = 'info', dur = 3200) {
     const w = document.getElementById('toasts');
@@ -317,11 +312,12 @@ input[type="text"]:focus, select:focus { border-color: var(--accent); }
     if (tabId === 'sec-svg' && !hasAuthenticatedSvg) {
         const pwd = prompt('Enter password to unlock Default Logo:');
         if (!pwd) return; 
-        const hash = await hashPassword(pwd.trim());
-        if (hash !== DEFAULT_WM_HASH) {
+        const dataUrl = window.unlockDefaultWatermark ? await window.unlockDefaultWatermark(pwd.trim()) : null;
+        if (!dataUrl) {
             toast('Access Denied: Incorrect Password', 'error');
             return;
         }
+        unlockedSvgDataUrl = dataUrl;
         hasAuthenticatedSvg = true;
         toast('Default Logo Unlocked', 'info');
         await renderSvgForSimulation(); 
@@ -418,10 +414,10 @@ input[type="text"]:focus, select:focus { border-color: var(--accent); }
         }, 'image/png');
       };
       img.onerror = () => {
-          toast('Error: watermark not found.', 'error');
+          toast('Error: watermark could not be decoded.', 'error');
           reject();
       };
-      img.src = 'watermark.svg'; 
+      img.src = unlockedSvgDataUrl || (window.getUnlockedWatermarkDataUrl ? window.getUnlockedWatermarkDataUrl() : ''); 
     });
   }
 

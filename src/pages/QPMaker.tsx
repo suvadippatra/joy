@@ -17,7 +17,7 @@ const QP_STYLES = `
   --green: #2dd4a0; --red: #f75f5f; --orange: #f79b4f;
   --text: #e2e6f3; --text2: #8b93b0; --text3: #555f7d;
   --radius: 8px; --sidebar-w: 440px;
-  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', 'Inter', sans-serif);
   background: var(--bg); color: var(--text);
   height: 100vh; width: 100vw; display: flex; flex-direction: column; overflow: hidden;
   user-select: none;
@@ -700,6 +700,7 @@ export default function QPMaker() {
         wmSize: 55,
         wmSrc: 'none',
         wmCustomData: '',
+        wmDefaultData: '',
         wmUnlocked: false,
         ansSpace: false,
         lang: 'mixed'
@@ -1549,8 +1550,8 @@ export default function QPMaker() {
       const mbPx = -(sh * 3.7795275591 * (1 - z));
 
       const wmActiveSrc =
-        cfg.wmSrc === 'default' && cfg.wmUnlocked
-          ? `${import.meta.env.BASE_URL}watermark.svg`
+        cfg.wmSrc === 'default' && cfg.wmUnlocked && cfg.wmDefaultData
+          ? cfg.wmDefaultData
           : cfg.wmSrc === 'custom' && cfg.wmCustomData
           ? cfg.wmCustomData
           : '';
@@ -2410,13 +2411,6 @@ export default function QPMaker() {
       };
     }
 
-    const DEFAULT_WM_HASH = 'c91d1b1bd6dc0111f0619fa2353cdb5c19991f5253655fb1a9a9aa8d08414fb3';
-    async function sha256(str: string) {
-      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-      return Array.from(new Uint8Array(buf))
-        .map((b) => b.toString(16).padStart(2, '0'))
-        .join('');
-    }
     function setSegActive(v: string) {
       $('seg-wm')
         ?.querySelectorAll('.seg-btn')
@@ -2433,7 +2427,7 @@ export default function QPMaker() {
       }
       if (v === 'default') {
         setSegActive('default');
-        if (S.cfg.wmUnlocked) {
+        if (S.cfg.wmUnlocked && S.cfg.wmDefaultData) {
           S.cfg.wmSrc = 'default';
           if ($('wm-code-wrap')) $('wm-code-wrap').style.display = 'none';
           renderPreview();
@@ -2451,9 +2445,11 @@ export default function QPMaker() {
 
     async function tryUnlockDefaultWm() {
       const entered = ($('wm-code-inp')?.value || '').trim();
-      const hash = await sha256(entered);
-      if (hash === DEFAULT_WM_HASH) {
+      const { unlockDefaultWatermark } = await import('../utils/watermarkVault');
+      const unlockedDataUrl = await unlockDefaultWatermark(entered);
+      if (unlockedDataUrl) {
         S.cfg.wmUnlocked = true;
+        S.cfg.wmDefaultData = unlockedDataUrl;
         S.cfg.wmSrc = 'default';
         if ($('wm-code-wrap')) $('wm-code-wrap').style.display = 'none';
         if ($('wm-code-inp')) $('wm-code-inp').value = '';

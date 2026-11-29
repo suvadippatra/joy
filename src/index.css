@@ -146,28 +146,107 @@
 
 @theme {
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-serif: 'KaTeX_Main', 'DM Serif Text', 'Tiro Bangla', Georgia, serif;
+}
+
+:root,
+html.font-mode-normal {
+  --app-sans-stack: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --app-serif-stack: 'KaTeX_Main', 'DM Serif Text', 'Tiro Bangla', Georgia, serif;
+  --app-active-font: var(--app-sans-stack);
+  --font-sans: var(--app-sans-stack);
+  --default-font-family: var(--app-sans-stack);
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+}
+
+html.font-mode-bold {
+  --app-active-font: var(--app-sans-stack);
+  --font-sans: var(--app-sans-stack);
+  --default-font-family: var(--app-sans-stack);
+  --font-weight-normal: 600;
+  --font-weight-medium: 700;
+  --font-weight-semibold: 700;
+  --font-weight-bold: 800;
+  --font-weight-extrabold: 900;
+}
+
+html.font-mode-premium {
+  --app-active-font: var(--app-serif-stack);
+  --font-sans: var(--app-serif-stack);
+  --default-font-family: var(--app-serif-stack);
 }
 
 html, body {
   @apply antialiased;
+  font-family: var(--app-active-font);
   background-color: transparent;
   overscroll-behavior-y: none;
 }
 
 /* Global Typography Modes (Normal Sans, Bold Sans, Premium Academic Serif) */
-html.font-mode-bold body {
-  font-weight: 500;
-  letter-spacing: -0.005em;
-}
-html.font-mode-bold p,
-html.font-mode-bold span,
-html.font-mode-bold div.cbt-rendered-content {
-  font-weight: 600;
+html.font-mode-normal body,
+html.font-mode-normal .font-sans,
+html.font-mode-normal button,
+html.font-mode-normal input,
+html.font-mode-normal select,
+html.font-mode-normal textarea {
+  font-family: var(--app-sans-stack);
 }
 
+html.font-mode-bold body,
+html.font-mode-bold .font-sans,
+html.font-mode-bold button,
+html.font-mode-bold input,
+html.font-mode-bold select,
+html.font-mode-bold textarea {
+  font-family: var(--app-sans-stack);
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+html.font-mode-bold body *:not(.katex):not(.katex *):not(.a4-sheet):not(.a4-sheet *):not(.page-sheet-content):not(.page-sheet-content *):not(.qp-print-only):not(.qp-print-only *):not([data-font-sample]) {
+  font-weight: 600 !important;
+}
+
+html.font-mode-bold h1:not(.a4-sheet *):not(.page-sheet-content *),
+html.font-mode-bold h2:not(.a4-sheet *):not(.page-sheet-content *),
+html.font-mode-bold h3:not(.a4-sheet *):not(.page-sheet-content *),
+html.font-mode-bold h4:not(.a4-sheet *):not(.page-sheet-content *),
+html.font-mode-bold strong:not(.a4-sheet *):not(.page-sheet-content *),
+html.font-mode-bold b:not(.a4-sheet *):not(.page-sheet-content *),
+html.font-mode-bold .font-bold:not(.a4-sheet *):not(.page-sheet-content *):not([data-font-sample]),
+html.font-mode-bold .font-extrabold:not(.a4-sheet *):not(.page-sheet-content *):not([data-font-sample]),
+html.font-mode-bold .font-black:not(.a4-sheet *):not(.page-sheet-content *):not([data-font-sample]) {
+  font-weight: 800 !important;
+}
+
+html.font-mode-premium,
 html.font-mode-premium body,
-html.font-mode-premium .cbt-rendered-content {
-  font-family: 'KaTeX_Main', 'DM Serif Text', 'Tiro Bangla', Georgia, serif;
+html.font-mode-premium .font-sans,
+html.font-mode-premium button,
+html.font-mode-premium input,
+html.font-mode-premium select,
+html.font-mode-premium textarea,
+html.font-mode-premium .cbt-rendered-content,
+html.font-mode-premium .qp-maker-root,
+html.font-mode-premium body *:not(.katex):not(.katex *):not(.font-mono):not(.font-mono *):not(code):not(pre):not(kbd):not(.a4-sheet):not(.a4-sheet *):not(.page-sheet-content):not(.page-sheet-content *):not(.qp-print-only):not(.qp-print-only *):not([data-font-sample]) {
+  font-family: var(--app-serif-stack) !important;
+}
+
+html.font-mode-premium .font-mono,
+html.font-mode-premium .font-mono *,
+html.font-mode-premium code,
+html.font-mode-premium pre,
+html.font-mode-premium kbd,
+html.font-mode-premium .qp-maker-root #qpf-paste,
+html.font-mode-premium .qp-maker-root .qnum,
+html.font-mode-premium .qp-maker-root .acard-meta,
+html.font-mode-premium .qp-maker-root #zlabel {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace !important;
 }
 
 /* Starfield & Mesh Background Animation */

@@ -70,12 +70,9 @@ shibu/
 │   ├── katex.min.js
 │   └── fontkit.umd.min.js
 │
-├── 📁 fonts/                        # Embedded fonts
-│   ├── TiroBangla.woff2             # Bengali body font
-│   └── DMSerifText.woff2            # Latin heading font
-│
-└── 📁 watermark/                    # Watermark assets
-    └── default.png
+└── 📁 fonts/                        # Embedded fonts
+    ├── TiroBangla.woff2             # Bengali body font
+    └── DMSerifText.woff2            # Latin heading font
 ```
 
 ---

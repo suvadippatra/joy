@@ -1259,21 +1259,11 @@ select {
 <!-- EXTERNAL LIBRARIES -->
 <script src="libs/jszip.min.js"></script>
 <script src="libs/katex.min.js"></script>
-
-
-
-
+<script src="libs/wm-vault.js"></script>
 
 <script>
 /* === MAIN APPLICATION LOGIC === */
-
-// SHA-256 Hash of "BERA26"
-const DEFAULT_WM_HASH = "d89c34cb1d5083183db108522761b3bec45ac9cb159da982121ee4b4e934297c";
-
-async function hashPassword(str) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-}
+let _unlockedDefaultWmUrl = '';
 
 const BN_L = ['ক','খ','গ','ঘ','ঙ','চ','ছ','জ','ঝ','ঞ'];
 const EN_L = ['A','B','C','D','E','F','G','H','I','J'];
@@ -1617,8 +1607,9 @@ function initSettings() {
     } else if (e.target.value === 'default') {
       const pwd = prompt('Enter password to access default watermark:');
       if (pwd) {
-          const hash = await hashPassword(pwd.trim());
-          if (hash === DEFAULT_WM_HASH) {
+          const dataUrl = window.unlockDefaultWatermark ? await window.unlockDefaultWatermark(pwd.trim()) : null;
+          if (dataUrl) {
+              _unlockedDefaultWmUrl = dataUrl;
               S.wmSrc = 'default'; _lastWmSrc = 'default';
               toast('Watermark applied.', 'success'); sched();
           } else {
@@ -2778,7 +2769,7 @@ function render() {
 }
 
 function wmHtmlGenerator() {
-    const wmSrc = S.wmSrc === 'none' ? null : (S.wmSrc === 'custom' && S.wmCustomData ? S.wmCustomData : 'watermark/default.png');
+    const wmSrc = S.wmSrc === 'none' ? null : (S.wmSrc === 'custom' && S.wmCustomData ? S.wmCustomData : (_unlockedDefaultWmUrl || (window.getUnlockedWatermarkDataUrl ? window.getUnlockedWatermarkDataUrl() : null)));
     const wmStyle = `opacity:${S.wmOpacity / 100};pointer-events:none;z-index:5;`;
     return wmSrc ? `<div class="qp-wm" style="${wmStyle}"><img src="${wmSrc}" style="max-width:${S.wmSize}%;max-height:${S.wmSize}%" onerror="this.style.display='none'"/></div>` : '';
 }
