@@ -3,8 +3,8 @@ import { ParsedPortalBank } from '../types/questionBank';
 
 export const CUSTOM_TXT_SHEETS_KEY = 'qb_custom_txt_sheets_v1';
 export const CUSTOM_QUESTION_MEDIA_KEY = 'qb_custom_media_v1';
-export const OFFLINE_PARSED_BANKS_KEY = 'qb_offline_parsed_banks_v2';
-export const OFFLINE_DATA_META_KEY = 'qb_offline_data_meta_v2';
+export const OFFLINE_PARSED_BANKS_KEY = 'qb_offline_parsed_banks_v3';
+export const OFFLINE_DATA_META_KEY = 'qb_offline_data_meta_v3';
 
 export interface OfflineDataMeta {
   enabled: boolean;

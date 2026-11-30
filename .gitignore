@@ -1,8 +1,56 @@
+# Dependencies
 node_modules/
+.pnp
+.pnp.js
+
+# Build & Cache Outputs
 build/
 dist/
+dist-ssr/
 coverage/
-.DS_Store
+.vite/
+.cache/
+.parcel-cache/
+.turbo/
+.eslintcache
+*.tsbuildinfo
+
+# Non-npm Lockfiles (project uses npm + package-lock.json)
+bun.lock
+bun.lockb
+yarn.lock
+pnpm-lock.yaml
+
+# Logs & Debug
 *.log
-.env*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment & Secrets
+.env
+.env.*
+
+# Temporary Workspace, Chat Attachments & Cache Assets
 .aistudio/
+public/assets/aistudio/
+**/aistudio/
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+
+# OS & Editor Cache
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

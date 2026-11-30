@@ -36,8 +36,8 @@ export default defineConfig(() => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,ttf}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          // Exclude the large test HTML files from being precached to prevent memory/bandwidth spikes on initial load
-          globIgnores: ['cbts/**/*.html'],
+          // Exclude the large test HTML files and any temporary chat assets from being precached
+          globIgnores: ['cbts/**/*.html', 'assets/aistudio/**'],
           runtimeCaching: [
             {
               // Dynamically cache KaTeX local libraries and font assets with CacheFirst strategy for 100% offline math rendering

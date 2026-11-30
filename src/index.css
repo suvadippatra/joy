@@ -672,9 +672,9 @@ html.font-mode-premium .qp-maker-root #zlabel {
   word-wrap: break-word;
   overflow-wrap: anywhere;
   line-height: 1.75;
-  padding-top: 2px;
-  padding-bottom: 2px;
-  overflow-y: visible;
+  padding-top: 3px;
+  padding-bottom: 3px;
+  overflow-y: hidden !important;
 }
 
 .cbt-rendered-content .katex {

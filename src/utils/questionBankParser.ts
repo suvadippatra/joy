@@ -209,16 +209,156 @@ function normalizeFieldName(
   return { field: upperCode || 'General Physics', fieldCode: upperCode || 'GN' };
 }
 
+const TAG_ACRONYMS: Record<string, string> = {
+  qm: 'QM',
+  em: 'EM',
+  cm: 'CM',
+  mp: 'MP',
+  sm: 'SM',
+  tifr: 'TIFR',
+  gs: 'GS',
+  csir: 'CSIR',
+  net: 'NET',
+  ugc: 'UGC',
+  gate: 'GATE',
+  jest: 'JEST',
+  iit: 'IIT',
+  jam: 'JAM',
+  barc: 'BARC',
+  pyq: 'PYQ',
+  mcq: 'MCQ',
+  nat: 'NAT',
+  '1d': '1D',
+  '2d': '2D',
+  '3d': '3D',
+  '4d': '4D',
+  wkb: 'WKB',
+  bch: 'BCH',
+  ode: 'ODE',
+  pde: 'PDE',
+  rc: 'RC',
+  rl: 'RL',
+  lc: 'LC',
+  rlc: 'RLC',
+  si: 'SI',
+  cgs: 'CGS',
+  l2: 'L2',
+  qho: 'QHO',
+  sho: 'SHO',
+  shm: 'SHM',
+  bec: 'BEC',
+  bcs: 'BCS',
+  uv: 'UV',
+  ir: 'IR',
+  dc: 'DC',
+  ac: 'AC',
+  emf: 'EMF',
+  rms: 'RMS',
+  fwhm: 'FWHM',
+  opamp: 'Op-Amp',
+  mosfet: 'MOSFET',
+  bjt: 'BJT',
+  jfet: 'JFET',
+};
+
+const TAG_LOWER_WORDS = new Set([
+  'of',
+  'in',
+  'on',
+  'at',
+  'to',
+  'for',
+  'and',
+  'or',
+  'by',
+  'with',
+  'from',
+  'as',
+  'vs',
+  'per',
+]);
+
 /**
- * Splits `#Tag One, #Tag Two, #Limits, Continuity and Differentiation, #Tag Three`
- * safely on commas that precede a `#` so tags containing internal commas stay intact.
+ * Formats snake_case hashtag tokens (e.g. `quantum_mechanics`, `3d_infinite_box`, `tifr_gs`)
+ * into clean human-readable labels while leaving already-formatted human tags untouched.
+ */
+function formatHashtagToken(rawTag: string): string {
+  const cleaned = rawTag.replace(/^#+/, '').trim().replace(/,+$/, '').trim();
+  if (!cleaned) return '';
+
+  // Only transform snake_case tags (contain underscores and no spaces) or all-lowercase single-word acronyms
+  if (cleaned.includes('_') && !cleaned.includes(' ')) {
+    const words = cleaned.split('_').filter(Boolean);
+    return words
+      .map((w, idx) => {
+        const low = w.toLowerCase();
+        if (TAG_ACRONYMS[low]) return TAG_ACRONYMS[low];
+        if (/^\d+[dD]$/.test(w)) return w.toUpperCase();
+        if (idx > 0 && TAG_LOWER_WORDS.has(low)) return low;
+        return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+      })
+      .join(' ');
+  }
+
+  const singleLow = cleaned.toLowerCase();
+  if (!cleaned.includes(' ') && cleaned === singleLow) {
+    if (TAG_ACRONYMS[singleLow]) return TAG_ACRONYMS[singleLow];
+    if (/^\d+[dD]$/.test(cleaned)) return cleaned.toUpperCase();
+    return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  }
+
+  return cleaned;
+}
+
+/**
+ * Extracts `CODE = Full Name` mappings from the header specification of any `.txt` sheet
+ * (e.g. `- SUBFIELD: 3-char sub-field code (BQM = Basic Quantum Mechanics, ELS = Electrostatics, CAP = Capacitors)`
+ * and `- FIELD: 2-char subject code (QM = Quantum Mechanics, EM = Electromagnetism)`).
+ */
+export function extractSheetHeaderCodeMaps(rawText: string): {
+  fieldMap: Record<string, string>;
+  subFieldMap: Record<string, string>;
+} {
+  const fieldMap: Record<string, string> = {};
+  const subFieldMap: Record<string, string> = {};
+  const headerSlice = rawText.slice(0, 4000);
+
+  const parseMappingList = (insideParens: string, target: Record<string, string>) => {
+    const pairRx = /\b([A-Z]{2,5})\s*=\s*([^,;\n)]+)/g;
+    let m: RegExpExecArray | null;
+    while ((m = pairRx.exec(insideParens)) !== null) {
+      const code = m[1].trim().toUpperCase();
+      const label = m[2].trim();
+      if (code && label) {
+        target[code] = label;
+      }
+    }
+  };
+
+  const fieldLineMatch = headerSlice.match(/^\s*[-*]?\s*FIELD\s*:[^\n(]*\(([^)]+)\)/im);
+  if (fieldLineMatch) {
+    parseMappingList(fieldLineMatch[1], fieldMap);
+  }
+
+  const subFieldLineMatch = headerSlice.match(/^\s*[-*]?\s*SUB[-_ ]?FIELD\s*:[^\n(]*\(([^)]+)\)/im);
+  if (subFieldLineMatch) {
+    parseMappingList(subFieldLineMatch[1], subFieldMap);
+  }
+
+  return { fieldMap, subFieldMap };
+}
+
+/**
+ * Splits both comma-separated (`#Tag One, #Tag Two, #Limits, Continuity and Differentiation`)
+ * AND space-separated (`#quantum_mechanics #3d_infinite_box #tifr_gs #basic_qm`) hashtag lists.
+ * Because the split uses positive lookahead `(?=#)`, multi-word tags with internal spaces or commas stay 100% intact.
  */
 export function parseHashtagList(rawTagsLine: string): string[] {
   if (!rawTagsLine || !rawTagsLine.trim()) return [];
   const segments = rawTagsLine
     .trim()
-    .split(/,\s*(?=#)/g)
-    .map((s) => s.replace(/^#+/, '').trim())
+    .split(/(?:,\s*|\s+)(?=#)/g)
+    .map((s) => formatHashtagToken(s))
     .filter(Boolean);
 
   const seen = new Set<string>();
@@ -270,7 +410,16 @@ export function normalizeAnswerKeyDetailed(
       return { answerKey: `${rangeMatch[1]} to ${rangeMatch[2]}` };
     }
     const numMatch = trimmed.match(/(-?\d+(?:\.\d+)?)/);
-    return { answerKey: numMatch ? numMatch[1] : trimmed };
+    if (numMatch) {
+      let numStr = numMatch[1];
+      // Normalize leading-zero integer codes like "000" -> "0"
+      if (/^-?0+\d+$/.test(numStr) && !numStr.includes('.')) {
+        const parsedInt = parseInt(numStr, 10);
+        if (Number.isFinite(parsedInt)) numStr = String(parsedInt);
+      }
+      return { answerKey: numStr };
+    }
+    return { answerKey: trimmed };
   }
 
   const useNumericLabels =
@@ -408,17 +557,18 @@ function parseQuestionAndOptions(
     const line = rawLine.trim();
     if (!line) continue;
 
-    const parenOpt = line.match(/^[-*]?\s*\(([a-dA-D])\)\s+([\s\S]+)$/);
-    const numOpt = !parenOpt ? line.match(/^[-*]?\s*([1-4])\.\s+([\s\S]+)$/) : null;
+    const parenOpt = line.match(/^[-*]?\s*\(([a-dA-D])\)(?:\s+([\s\S]*))?$/);
+    const numOpt = !parenOpt ? line.match(/^[-*]?\s*([1-4])\.(?:\s+([\s\S]*))?$/) : null;
     const namedOpt =
       !parenOpt && !numOpt
-        ? line.match(/^[-*]?\s*Option\s+\(?([a-dA-D1-4])\)?\s*[:.-]\s*([\s\S]+)$/i)
+        ? line.match(/^[-*]?\s*Option\s+\(?([a-dA-D1-4])\)?\s*[:.-]\s*([\s\S]*)$/i)
         : null;
 
     const matched = parenOpt || numOpt || namedOpt;
     if (matched) {
       const label = matched[1].toLowerCase();
-      const { cleanText, explicitRef } = extractInlineOptionImage(matched[2].trim());
+      const rawOptBody = (matched[2] ?? '').trim();
+      const { cleanText, explicitRef } = extractInlineOptionImage(rawOptBody);
       const resolvedImage = resolveOptionImage(
         portalId,
         uniqueId,
@@ -426,13 +576,15 @@ function parseQuestionAndOptions(
         explicitRef || optionImageOverrides[label],
         customMediaMap
       );
+      const displayText =
+        cleanText || (resolvedImage ? '' : `Option (${label.toUpperCase()})`);
 
       const existingIdx = options.findIndex((o) => o.label === label);
       if (existingIdx !== -1) {
         const existing = options[existingIdx];
-        const isStub = /^(?:[a-d1-4]|diagram\s*[1-4]|option\s*[a-d1-4])$/i.test(cleanText);
-        if (!isStub && cleanText.length > existing.text.length) {
-          existing.text = cleanText;
+        const isStub = /^(?:[a-d1-4]|diagram\s*[1-4]|option\s*\(?[a-d1-4]\)?)$/i.test(displayText);
+        if (!isStub && displayText.length > existing.text.length) {
+          existing.text = displayText;
         }
         if (resolvedImage && !existing.imageUrl) {
           existing.imageUrl = resolvedImage;
@@ -440,7 +592,7 @@ function parseQuestionAndOptions(
       } else {
         options.push({
           label,
-          text: cleanText,
+          text: displayText,
           ...(resolvedImage ? { imageUrl: resolvedImage } : {}),
         });
       }
@@ -565,6 +717,7 @@ export function parseRawQuestionSheet(
   customMediaMap?: CustomQuestionMediaMap
 ): QuestionRecord[] {
   const normalized = rawText.replace(/\r\n/g, '\n');
+  const headerCodeMaps = extractSheetHeaderCodeMaps(normalized);
   const blocks = splitRawSheetBlocks(normalized);
   const records: QuestionRecord[] = [];
 
@@ -616,7 +769,8 @@ export function parseRawQuestionSheet(
       customMediaMap
     );
 
-    const rawFieldHeader = getLineField('Field');
+    const rawFieldHeader =
+      getLineField('Field') || headerCodeMaps.fieldMap[decodedId.fieldCode] || '';
     const { field, fieldCode } = normalizeFieldName(
       rawFieldHeader,
       decodedId.fieldCode,
@@ -665,12 +819,18 @@ export function parseRawQuestionSheet(
     const keyParsed = normalizeAnswerKeyDetailed(answerKeyRaw, type, options, solutionText);
 
     const explicitSubFieldHeader = getLineField('Sub-Field');
+    const subFieldFromHeaderLegend = headerCodeMaps.subFieldMap[decodedId.subFieldCode];
     const subFieldFromMap = portal.subFieldLabels[decodedId.subFieldCode];
     const subFieldFromTag = rawTags.find(
-      (t) => t.toLowerCase() !== field.toLowerCase() && t.toLowerCase() !== 'demo question'
+      (t) =>
+        t.toLowerCase() !== field.toLowerCase() &&
+        t.toLowerCase() !== 'demo question' &&
+        t.toLowerCase() !== exam.toLowerCase() &&
+        !/^(?:tifr(?:\s+gs)?|csir(?:\s+net)?|gate|jest|iit\s+jam)$/i.test(t)
     );
     const subField =
       explicitSubFieldHeader ||
+      subFieldFromHeaderLegend ||
       subFieldFromMap ||
       subFieldFromTag ||
       decodedId.subFieldCode;
@@ -812,6 +972,46 @@ export function buildParsedPortalBank(
     }
   }
 
+  // Canonicalize subField names per (field, subFieldCode) for valid non-generic codes
+  // so that even if a user-imported .txt sheet introduces a brand-new 3-letter SUBFIELD code
+  // without a header legend, all questions sharing that code stay unified in ONE Sub-Field folder.
+  const subFieldLabelVotes = new Map<string, Map<string, number>>();
+  for (const q of questions) {
+    if (q.decodedId.isValidFormat && q.subFieldCode && q.subFieldCode !== 'GEN') {
+      const bucketKey = `${q.field}::${q.subFieldCode}`;
+      let votes = subFieldLabelVotes.get(bucketKey);
+      if (!votes) {
+        votes = new Map();
+        subFieldLabelVotes.set(bucketKey, votes);
+      }
+      votes.set(q.subField, (votes.get(q.subField) || 0) + 1);
+    }
+  }
+
+  const canonicalSubFieldNames = new Map<string, string>();
+  for (const [bucketKey, votes] of subFieldLabelVotes.entries()) {
+    let bestName = '';
+    let bestCount = -1;
+    for (const [candidate, count] of votes.entries()) {
+      if (count > bestCount) {
+        bestCount = count;
+        bestName = candidate;
+      }
+    }
+    if (bestName) {
+      canonicalSubFieldNames.set(bucketKey, bestName);
+    }
+  }
+
+  for (const q of questions) {
+    if (q.decodedId.isValidFormat && q.subFieldCode && q.subFieldCode !== 'GEN') {
+      const canonical = canonicalSubFieldNames.get(`${q.field}::${q.subFieldCode}`);
+      if (canonical) {
+        q.subField = canonical;
+      }
+    }
+  }
+
   const fieldAccumulator = new Map<
     string,
     {
@@ -869,7 +1069,10 @@ export function buildParsedPortalBank(
     if (q.type === 'NAT') fieldEntry.natCount++;
     else fieldEntry.mcqCount++;
 
-    const sfKey = `${q.subFieldCode}::${q.subField}`;
+    const sfKey =
+      q.decodedId.isValidFormat && q.subFieldCode && q.subFieldCode !== 'GEN'
+        ? q.subFieldCode
+        : `${q.subFieldCode}::${q.subField}`;
     let sfEntry = fieldEntry.subFields.get(sfKey);
     if (!sfEntry) {
       sfEntry = {

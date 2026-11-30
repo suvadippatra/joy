@@ -29,11 +29,11 @@ export const PORTAL_SUMMARIES: PortalSummaryCardInfo[] = [
     shortName: 'Adv. Physics',
     categoryLabel: 'Advanced Physics',
     description: 'TIFR, CSIR NET, GATE & conceptual graduate-level physics question bank',
-    totalQuestions: 589,
-    fieldCount: 3,
-    subFieldCount: 22,
-    mcqCount: 571,
-    natCount: 18,
+    totalQuestions: 721,
+    fieldCount: 5,
+    subFieldCount: 25,
+    mcqCount: 699,
+    natCount: 22,
   },
 ];
 
@@ -76,17 +76,38 @@ export const QUESTION_BANK_PORTALS: PortalDefinition[] = [
       LGH: 'Lagrangian and Hamiltonian',
       GEO: 'Geometry',
       STR: 'Special Theory of Relativity',
+      BQM: 'Basic Quantum Mechanics',
       QMB: 'Particle in 1D Box & Bound States',
       QMO: 'Quantum Operators & Formalism',
       QMP: 'Perturbation Theory',
+      QSC: 'Scattering Theory',
+      ANG: 'Angular Momentum & Spin',
+      HYD: 'Hydrogen Atom & Central Potentials',
+      WKB: 'WKB & Variational Methods',
+      IDP: 'Identical Particles & Symmetries',
+      ELS: 'Electrostatics',
+      CAP: 'Capacitors',
+      MAG: 'Magnetostatics',
       EMT: 'Electrostatics & Magnetostatics',
+      EDM: 'Electrodynamics',
       EDN: 'Electrodynamics & Waves',
+      EMW: 'Electromagnetic Waves',
+      OPT: 'Optics & Photonics',
       STM: 'Statistical Mechanics',
       THM: 'Thermodynamics',
+      KTG: 'Kinetic Theory of Gases',
+      ENS: 'Statistical Ensembles',
+      QST: 'Quantum Statistics',
+      PHT: 'Phase Transitions',
       CMPH: 'Condensed Matter Physics',
+      CRY: 'Crystal Structure & Diffraction',
+      BND: 'Band Theory & Semiconductors',
+      SUP: 'Superconductivity',
       NUC: 'Nuclear & Particle Physics',
       AMP: 'Atomic & Molecular Physics',
       ELC: 'Electronics & Instrumentation',
+      ANA: 'Analog Electronics',
+      DIG: 'Digital Electronics',
     },
     sheets: [],
   },
@@ -103,7 +124,15 @@ export async function ensureBundledSheetsLoaded(): Promise<Record<string, SheetS
   if (loadedBundledSheets) return loadedBundledSheets;
   if (bundledSheetsPromise) return bundledSheetsPromise;
 
-  bundledSheetsPromise = import('./bundledSheetsLoader')
+  const loadWithRetry = (remaining: number): Promise<typeof import('./bundledSheetsLoader')> =>
+    import('./bundledSheetsLoader').catch((err) => {
+      if (remaining <= 0) throw err;
+      return new Promise((resolve) => {
+        setTimeout(() => resolve(loadWithRetry(remaining - 1)), 600);
+      });
+    });
+
+  bundledSheetsPromise = loadWithRetry(3)
     .then((mod) => {
       loadedBundledSheets = mod.BUNDLED_PORTAL_SHEETS;
       for (const portal of QUESTION_BANK_PORTALS) {
@@ -114,6 +143,9 @@ export async function ensureBundledSheetsLoaded(): Promise<Record<string, SheetS
       parsedBankCache.clear();
       notifyQuestionBankListeners();
       return loadedBundledSheets;
+    })
+    .catch(() => {
+      return loadedBundledSheets || {};
     })
     .finally(() => {
       bundledSheetsPromise = null;

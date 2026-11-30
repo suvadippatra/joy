@@ -1,24 +1,43 @@
-import React, { lazy, Suspense } from 'react';
+import React, { ComponentType, lazy, Suspense } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import Home from '../pages/Home';
 import { PageTransition } from './PageTransition';
 
-const SubjectView = lazy(() => import('../pages/SubjectView'));
-const ReportsView = lazy(() => import('../pages/ReportsView'));
-const RecentTestsView = lazy(() => import('../pages/RecentTestsView'));
-const Settings = lazy(() => import('../pages/Settings'));
-const QuestionBankPortal = lazy(() => import('../pages/QuestionBankPortal'));
-const QuestionBankPyqPage = lazy(() => import('../pages/QuestionBankPyqPage'));
-const QuestionBankCustomTestPage = lazy(() => import('../pages/QuestionBankCustomTestPage'));
-const QuestionBankHistoryPage = lazy(() => import('../pages/QuestionBankHistoryPage'));
-const QuestionBankExam = lazy(() => import('../pages/QuestionBankExam'));
-const QuestionBankAttemptView = lazy(() => import('../pages/QuestionBankAttemptView'));
-const CBTViewer = lazy(() => import('../pages/CBTViewer'));
-const CBTMaker = lazy(() => import('../pages/CBTMaker'));
-const DocStudio = lazy(() => import('../pages/DocStudio'));
-const QPMaker = lazy(() => import('../pages/QPMaker'));
-const WeatherPage = lazy(() => import('../pages/WeatherPage'));
-const PdfToolsPage = lazy(() => import('../pages/PdfToolsPage'));
+function lazyWithRetry<T extends ComponentType<any>>(
+  factory: () => Promise<{ default: T }>,
+  retries = 3,
+  intervalMs = 600
+): React.LazyExoticComponent<T> {
+  return lazy(() => {
+    const attempt = (remaining: number): Promise<{ default: T }> =>
+      factory().catch((err) => {
+        if (remaining <= 0) {
+          throw err;
+        }
+        return new Promise<{ default: T }>((resolve) => {
+          setTimeout(() => resolve(attempt(remaining - 1)), intervalMs);
+        });
+      });
+    return attempt(retries);
+  });
+}
+
+const SubjectView = lazyWithRetry(() => import('../pages/SubjectView'));
+const ReportsView = lazyWithRetry(() => import('../pages/ReportsView'));
+const RecentTestsView = lazyWithRetry(() => import('../pages/RecentTestsView'));
+const Settings = lazyWithRetry(() => import('../pages/Settings'));
+const QuestionBankPortal = lazyWithRetry(() => import('../pages/QuestionBankPortal'));
+const QuestionBankPyqPage = lazyWithRetry(() => import('../pages/QuestionBankPyqPage'));
+const QuestionBankCustomTestPage = lazyWithRetry(() => import('../pages/QuestionBankCustomTestPage'));
+const QuestionBankHistoryPage = lazyWithRetry(() => import('../pages/QuestionBankHistoryPage'));
+const QuestionBankExam = lazyWithRetry(() => import('../pages/QuestionBankExam'));
+const QuestionBankAttemptView = lazyWithRetry(() => import('../pages/QuestionBankAttemptView'));
+const CBTViewer = lazyWithRetry(() => import('../pages/CBTViewer'));
+const CBTMaker = lazyWithRetry(() => import('../pages/CBTMaker'));
+const DocStudio = lazyWithRetry(() => import('../pages/DocStudio'));
+const QPMaker = lazyWithRetry(() => import('../pages/QPMaker'));
+const WeatherPage = lazyWithRetry(() => import('../pages/WeatherPage'));
+const PdfToolsPage = lazyWithRetry(() => import('../pages/PdfToolsPage'));
 
 function RouteLoader() {
   return (

@@ -50,9 +50,11 @@ try {
 }
 
 // Pre-warm offline KaTeX font data URIs so HTML exam iframes render math & text in 0ms
-import('./utils/katexFontBridge').then(({ warmUpKatexFontCache }) => {
-  warmUpKatexFontCache().catch(() => {});
-});
+import('./utils/katexFontBridge')
+  .then(({ warmUpKatexFontCache }) => {
+    warmUpKatexFontCache().catch(() => {});
+  })
+  .catch(() => {});
 
 const rootElement = document.getElementById('root');
 if (rootElement) {
