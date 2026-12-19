@@ -229,7 +229,7 @@ export const RemoveWatermarkToolView: React.FC<RemoveWatermarkToolViewProps> = (
   };
 
   return (
-    <div className="space-y-4">
+    <div className="w-full min-w-0 space-y-4">
       <PdfSingleFilePicker
         activeFile={file}
         onSelectFile={handleSelectFile}
@@ -238,7 +238,7 @@ export const RemoveWatermarkToolView: React.FC<RemoveWatermarkToolViewProps> = (
 
       {/* Step 1: Scan Trigger + Options */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-5 space-y-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
+        <div className="lg:col-span-5 min-w-0 space-y-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
           <button
             type="button"
             disabled={!file || scanning}
@@ -293,7 +293,7 @@ export const RemoveWatermarkToolView: React.FC<RemoveWatermarkToolViewProps> = (
           )}
         </div>
 
-        <div className="lg:col-span-7 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1">
+        <div className="lg:col-span-7 min-w-0 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1">
           <div className="text-xs font-extrabold text-slate-800 dark:text-slate-100 pb-1">
             Cleaning Options
           </div>
@@ -398,12 +398,12 @@ export const RemoveWatermarkToolView: React.FC<RemoveWatermarkToolViewProps> = (
                                 >
                                   {cat.label}
                                 </span>
-                                <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white break-words">
+                                <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white break-words [overflow-wrap:anywhere]">
                                   {describeCluster(c)}
                                 </span>
                               </div>
 
-                              <div className="text-xs text-slate-600 dark:text-slate-400 font-mono tabular-nums">
+                              <div className="text-xs text-slate-600 dark:text-slate-400 font-mono tabular-nums break-words">
                                 On {c.pageCount} of {analysis.N} pages ·{' '}
                                 {isDiagonal(c.angle)
                                   ? `rotated ${Math.round(c.angle)}°`
@@ -573,7 +573,7 @@ export const RemoveWatermarkToolView: React.FC<RemoveWatermarkToolViewProps> = (
           </div>
 
           {/* Right Column (Desktop Split-Pane): Sticky Separate Preview */}
-          <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-4">
+          <div className="hidden lg:block lg:col-span-5 min-w-0 lg:sticky lg:top-4">
             <WatermarkLayerPreviewPanel
               srcBytes={file?.bytes || null}
               srcDoc={doc}

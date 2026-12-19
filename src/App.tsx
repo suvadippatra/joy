@@ -15,7 +15,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <ThemeProvider defaultTheme="light" storageKey="cbt-theme">
-        <div className="relative min-h-screen w-full flex flex-col">
+        <div className="relative min-h-screen w-full max-w-full overflow-x-clip flex flex-col">
           <Starfield />
           <HashRouter>
             <ScrollToTop />

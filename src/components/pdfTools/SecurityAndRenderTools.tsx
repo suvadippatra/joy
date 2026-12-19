@@ -216,7 +216,7 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
   };
 
   return (
-    <div className="space-y-4">
+    <div className="w-full min-w-0 space-y-4">
       <PdfSingleFilePicker
         activeFile={file}
         onSelectFile={(f) => {
@@ -227,7 +227,7 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-        <div className="lg:col-span-2 space-y-3">
+        <div className="lg:col-span-2 min-w-0 space-y-3">
           {/* Step 1: Source-First Selection */}
           <div className="space-y-1.5">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
@@ -323,8 +323,8 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
                 </button>
               ) : (
                 <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate max-w-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate max-w-full sm:max-w-xs">
                       {imgName || 'Custom Image Ready'}
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -355,15 +355,15 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
                     </div>
                   </div>
 
-                  <label className="flex items-center gap-3 text-xs font-bold text-slate-700 dark:text-slate-200">
-                    <span className="whitespace-nowrap">Scale: {scalePercent}%</span>
+                  <label className="flex items-center gap-3 text-xs font-bold text-slate-700 dark:text-slate-200 min-w-0">
+                    <span className="whitespace-nowrap shrink-0">Scale: {scalePercent}%</span>
                     <input
                       type="range"
                       min={10}
                       max={100}
                       value={scalePercent}
                       onChange={(e) => setScalePercent(parseInt(e.target.value, 10))}
-                      className="flex-1"
+                      className="flex-1 min-w-0 w-full"
                     />
                   </label>
                 </div>
@@ -381,10 +381,10 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                      <Bookmark className="w-4 h-4" />
-                      <span>{savedTemplate.name} (Offline Cache)</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 min-w-0 max-w-full truncate">
+                      <Bookmark className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{savedTemplate.name} (Offline Cache)</span>
                     </span>
                     <button
                       type="button"
@@ -395,15 +395,15 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
                       <span>Delete Saved Template</span>
                     </button>
                   </div>
-                  <label className="flex items-center gap-3 text-xs font-bold text-slate-700 dark:text-slate-200">
-                    <span className="whitespace-nowrap">Scale: {scalePercent}%</span>
+                  <label className="flex items-center gap-3 text-xs font-bold text-slate-700 dark:text-slate-200 min-w-0">
+                    <span className="whitespace-nowrap shrink-0">Scale: {scalePercent}%</span>
                     <input
                       type="range"
                       min={10}
                       max={100}
                       value={scalePercent}
                       onChange={(e) => setScalePercent(parseInt(e.target.value, 10))}
-                      className="flex-1"
+                      className="flex-1 min-w-0 w-full"
                     />
                   </label>
                 </div>
@@ -432,7 +432,7 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
                     <ShieldCheck className="w-4 h-4" /> Protected Default Ready
                   </span>
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3 min-w-0">
                     <label className="flex items-center gap-1.5 text-xs font-bold">
                       <span>Tint</span>
                       <input
@@ -442,7 +442,7 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
                         className="w-7 h-7 rounded cursor-pointer"
                       />
                     </label>
-                    <label className="flex items-center gap-2 text-xs font-bold">
+                    <label className="flex items-center gap-2 text-xs font-bold min-w-0">
                       <span className="whitespace-nowrap">Scale {scalePercent}%</span>
                       <input
                         type="range"
@@ -450,7 +450,7 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
                         max={95}
                         value={scalePercent}
                         onChange={(e) => setScalePercent(parseInt(e.target.value, 10))}
-                        className="w-24"
+                        className="w-24 min-w-0"
                       />
                     </label>
                   </div>
@@ -468,9 +468,9 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
           {/* Step 2: Placement & Opacity Controls — Hidden until selected source is ready */}
           {sourceReady && (
             <>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <label className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                  <span className="text-[11px] font-bold text-slate-500 block font-mono tabular-nums">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <label className="min-w-0 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                  <span className="text-[11px] font-bold text-slate-500 block font-mono tabular-nums truncate">
                     Opacity ({Math.round(opacity * 100)}%)
                   </span>
                   <input
@@ -480,12 +480,12 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
                     step={0.02}
                     value={opacity}
                     onChange={(e) => setOpacity(parseFloat(e.target.value))}
-                    className="mt-1.5 w-full"
+                    className="mt-1.5 w-full min-w-0"
                   />
                 </label>
 
-                <label className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                  <span className="text-[11px] font-bold text-slate-500 block font-mono tabular-nums">
+                <label className="min-w-0 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                  <span className="text-[11px] font-bold text-slate-500 block font-mono tabular-nums truncate">
                     Angle ({rotationDeg}°)
                   </span>
                   <input
@@ -495,22 +495,22 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
                     step={5}
                     value={rotationDeg}
                     onChange={(e) => setRotationDeg(parseInt(e.target.value, 10))}
-                    className="mt-1.5 w-full"
+                    className="mt-1.5 w-full min-w-0"
                   />
                 </label>
 
-                <label className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                  <span className="text-[11px] font-bold text-slate-500 block font-mono tabular-nums">
+                <label className="min-w-0 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                  <span className="text-[11px] font-bold text-slate-500 block font-mono tabular-nums truncate">
                     X / Y ({posX}% / {posY}%)
                   </span>
-                  <div className="mt-1 flex items-center gap-1">
+                  <div className="mt-1 flex items-center gap-1 min-w-0">
                     <input
                       type="number"
                       min={5}
                       max={95}
                       value={posX}
                       onChange={(e) => setPosX(parseInt(e.target.value, 10) || 50)}
-                      className="w-12 text-xs font-bold bg-white dark:bg-slate-900 px-1 py-0.5 rounded border border-slate-200 dark:border-slate-700"
+                      className="flex-1 min-w-0 w-full text-xs font-bold bg-white dark:bg-slate-900 px-1 py-0.5 rounded border border-slate-200 dark:border-slate-700"
                     />
                     <input
                       type="number"
@@ -518,7 +518,7 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
                       max={95}
                       value={posY}
                       onChange={(e) => setPosY(parseInt(e.target.value, 10) || 50)}
-                      className="w-12 text-xs font-bold bg-white dark:bg-slate-900 px-1 py-0.5 rounded border border-slate-200 dark:border-slate-700"
+                      className="flex-1 min-w-0 w-full text-xs font-bold bg-white dark:bg-slate-900 px-1 py-0.5 rounded border border-slate-200 dark:border-slate-700"
                     />
                   </div>
                 </label>
@@ -685,7 +685,7 @@ export const VerifiedStampToolView: React.FC<SubToolProps> = ({ sessionFiles, on
   };
 
   return (
-    <div className="space-y-4">
+    <div className="w-full min-w-0 space-y-4">
       <PdfSingleFilePicker
         activeFile={file}
         onSelectFile={(f) => {
@@ -701,7 +701,7 @@ export const VerifiedStampToolView: React.FC<SubToolProps> = ({ sessionFiles, on
             key={preset}
             type="button"
             onClick={() => setLabel(preset)}
-            className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold border whitespace-nowrap ${
               label === preset
                 ? 'bg-teal-600 text-white border-teal-600'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
@@ -712,34 +712,34 @@ export const VerifiedStampToolView: React.FC<SubToolProps> = ({ sessionFiles, on
         ))}
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <label className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-          <span className="text-[11px] font-bold text-slate-500 block">Stamp Heading</span>
+      <div className="grid grid-cols-1 min-[460px]:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <label className="min-w-0 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <span className="text-[11px] font-bold text-slate-500 block truncate">Stamp Heading</span>
           <input
             type="text"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            className="mt-1 w-full text-xs font-bold bg-transparent text-slate-900 dark:text-white focus:outline-none"
+            className="mt-1 w-full min-w-0 text-xs font-bold bg-transparent text-slate-900 dark:text-white focus:outline-none"
           />
         </label>
 
-        <label className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-          <span className="text-[11px] font-bold text-slate-500 block">Sub-Text Note</span>
+        <label className="min-w-0 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <span className="text-[11px] font-bold text-slate-500 block truncate">Sub-Text Note</span>
           <input
             type="text"
             value={subText}
             onChange={(e) => setSubText(e.target.value)}
-            className="mt-1 w-full text-xs font-bold bg-transparent text-slate-900 dark:text-white focus:outline-none"
+            className="mt-1 w-full min-w-0 text-xs font-bold bg-transparent text-slate-900 dark:text-white focus:outline-none"
           />
         </label>
 
-        <label className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-          <span className="text-[11px] font-bold text-slate-500 block">Corner & Ink</span>
-          <div className="mt-1 flex items-center gap-1.5">
+        <label className="min-w-0 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <span className="text-[11px] font-bold text-slate-500 block truncate">Corner & Ink</span>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 min-w-0">
             <select
               value={position}
               onChange={(e) => setPosition(e.target.value as any)}
-              className="text-xs font-bold bg-transparent"
+              className="flex-1 min-w-0 text-xs font-bold bg-transparent"
             >
               <option value="br">Bottom-Right</option>
               <option value="bl">Bottom-Left</option>
@@ -758,7 +758,7 @@ export const VerifiedStampToolView: React.FC<SubToolProps> = ({ sessionFiles, on
           </div>
         </label>
 
-        <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+        <div className="min-w-0 flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
           <label className="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer">
             <input
               type="checkbox"
@@ -772,7 +772,7 @@ export const VerifiedStampToolView: React.FC<SubToolProps> = ({ sessionFiles, on
             type="button"
             disabled={!file || busy}
             onClick={handleRun}
-            className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-500 text-white disabled:opacity-40"
+            className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-500 text-white disabled:opacity-40 whitespace-nowrap"
           >
             {busy ? 'Stamping…' : 'Stamp PDF'}
           </button>
@@ -816,7 +816,7 @@ export const UnlockPdfToolView: React.FC<SubToolProps> = ({ sessionFiles, onSave
   };
 
   return (
-    <div className="space-y-4">
+    <div className="w-full min-w-0 space-y-4">
       <PdfSingleFilePicker
         activeFile={file}
         onSelectFile={(f) => {
@@ -826,8 +826,8 @@ export const UnlockPdfToolView: React.FC<SubToolProps> = ({ sessionFiles, onSave
         sessionFiles={sessionFiles}
       />
 
-      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-        <div className="relative flex-1">
+      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full min-w-0">
+        <div className="relative flex-1 min-w-0 w-full">
           <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="password"
@@ -835,14 +835,14 @@ export const UnlockPdfToolView: React.FC<SubToolProps> = ({ sessionFiles, onSave
             onChange={(e) => setPassword(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleRun()}
             placeholder="Document password (or leave blank for owner-locked PDFs)"
-            className="w-full pl-8 pr-3 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+            className="w-full min-w-0 pl-8 pr-3 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
           />
         </div>
         <button
           type="button"
           disabled={!file || busy}
           onClick={handleRun}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-orange-600 hover:bg-orange-500 text-white disabled:opacity-40 shrink-0"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-orange-600 hover:bg-orange-500 text-white disabled:opacity-40 shrink-0 whitespace-nowrap"
         >
           <Unlock className="w-3.5 h-3.5" />
           <span>{busy ? 'Unlocking…' : 'Unlock & Save Copy'}</span>
@@ -901,7 +901,7 @@ export const PdfToImageToolView: React.FC<SubToolProps> = ({ sessionFiles }) => 
   };
 
   return (
-    <div className="space-y-4">
+    <div className="w-full min-w-0 space-y-4">
       <PdfSingleFilePicker
         activeFile={file}
         onSelectFile={(f) => {
@@ -911,13 +911,13 @@ export const PdfToImageToolView: React.FC<SubToolProps> = ({ sessionFiles }) => 
         sessionFiles={sessionFiles}
       />
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <label className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-          <span className="text-[11px] font-bold text-slate-500 block">Resolution (DPI)</span>
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <label className="min-w-0 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <span className="text-[11px] font-bold text-slate-500 block truncate">Resolution (DPI)</span>
           <select
             value={dpi}
             onChange={(e) => setDpi(parseInt(e.target.value, 10) as 72 | 150 | 300)}
-            className="mt-1 w-full text-xs font-bold bg-transparent"
+            className="mt-1 w-full min-w-0 text-xs font-bold bg-transparent"
           >
             <option value={72}>72 DPI (Screen)</option>
             <option value={150}>150 DPI (Standard)</option>
@@ -925,35 +925,35 @@ export const PdfToImageToolView: React.FC<SubToolProps> = ({ sessionFiles }) => 
           </select>
         </label>
 
-        <label className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-          <span className="text-[11px] font-bold text-slate-500 block">Format</span>
+        <label className="min-w-0 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <span className="text-[11px] font-bold text-slate-500 block truncate">Format</span>
           <select
             value={format}
             onChange={(e) => setFormat(e.target.value as 'png' | 'jpeg')}
-            className="mt-1 w-full text-xs font-bold bg-transparent"
+            className="mt-1 w-full min-w-0 text-xs font-bold bg-transparent"
           >
             <option value="png">PNG (Lossless)</option>
             <option value="jpeg">JPEG (Compact)</option>
           </select>
         </label>
 
-        <label className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-          <span className="text-[11px] font-bold text-slate-500 block">Pages</span>
+        <label className="min-w-0 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <span className="text-[11px] font-bold text-slate-500 block truncate">Pages</span>
           <input
             type="text"
             value={pageRange}
             onChange={(e) => setPageRange(e.target.value)}
             placeholder="all or 1-3"
-            className="mt-1 w-full text-xs font-mono bg-transparent"
+            className="mt-1 w-full min-w-0 text-xs font-mono bg-transparent"
           />
         </label>
 
-        <div className="flex items-center justify-end p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+        <div className="min-w-0 flex items-center justify-end p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
           <button
             type="button"
             disabled={!file || busy}
             onClick={handleRun}
-            className="w-full py-1.5 px-3 rounded-xl text-xs font-bold bg-fuchsia-600 hover:bg-fuchsia-500 text-white disabled:opacity-40"
+            className="w-full py-1.5 px-3 rounded-xl text-xs font-bold bg-fuchsia-600 hover:bg-fuchsia-500 text-white disabled:opacity-40 whitespace-nowrap"
           >
             {busy ? progress || 'Rendering…' : 'Render Images'}
           </button>
@@ -1028,7 +1028,7 @@ export const ColorInvertToolView: React.FC<SubToolProps> = ({ sessionFiles, onSa
   };
 
   return (
-    <div className="space-y-4">
+    <div className="w-full min-w-0 space-y-4">
       <PdfSingleFilePicker
         activeFile={file}
         onSelectFile={(f) => {
@@ -1039,12 +1039,12 @@ export const ColorInvertToolView: React.FC<SubToolProps> = ({ sessionFiles, onSa
         sessionFiles={sessionFiles}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 min-w-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={() => setInvertPreview((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border whitespace-nowrap ${
               invertPreview
                 ? 'bg-slate-900 text-white border-slate-700 dark:bg-indigo-600'
                 : 'bg-white text-slate-800 border-slate-200'
@@ -1057,7 +1057,7 @@ export const ColorInvertToolView: React.FC<SubToolProps> = ({ sessionFiles, onSa
           <select
             value={dpi}
             onChange={(e) => setDpi(parseInt(e.target.value, 10) as 100 | 150 | 200)}
-            className="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+            className="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 min-w-0"
           >
             <option value={100}>100 DPI (Fast)</option>
             <option value={150}>150 DPI (Balanced)</option>
@@ -1069,7 +1069,7 @@ export const ColorInvertToolView: React.FC<SubToolProps> = ({ sessionFiles, onSa
             value={pageRange}
             onChange={(e) => setPageRange(e.target.value)}
             placeholder="all or 1-5"
-            className="w-24 text-xs font-mono px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+            className="w-24 min-w-0 text-xs font-mono px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
           />
         </div>
 
@@ -1077,7 +1077,7 @@ export const ColorInvertToolView: React.FC<SubToolProps> = ({ sessionFiles, onSa
           type="button"
           disabled={!file || busy}
           onClick={handleExportPdf}
-          className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40"
+          className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40 whitespace-nowrap shrink-0"
         >
           {busy ? progress || 'Building…' : 'Export Inverted PDF'}
         </button>

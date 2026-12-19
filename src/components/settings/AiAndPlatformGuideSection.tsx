@@ -347,6 +347,7 @@ export function AiAndPlatformGuideSection() {
             <div><strong className="text-slate-900 dark:text-slate-200">Add / Remove Watermark:</strong> Source-first watermarks (Text, Custom Image with offline Saved Template cache, or PBKDF2-unlocked Protected Default); Smart Cleaner scans content streams &amp; layers, previews items in Isolated checkerboard or On-Page spotlight mode, and removes selected byte spans cleanly.</div>
             <div><strong className="text-slate-900 dark:text-slate-200">Stamp, Unlock, Image &amp; Invert:</strong> Add vector VERIFIED seals, decrypt password-locked PDFs, render 72–300 DPI PNG/JPEGs, or invert PDF colors for dark-mode reading.</div>
             <div><strong className="text-slate-900 dark:text-slate-200">+RAM &amp; Purge RAM Buttons:</strong> <code>+RAM</code> keeps an output buffer in memory to chain into another PDF tool; <code>Purge RAM</code> zeroes and releases all memory buffers immediately.</div>
+            <div className="sm:col-span-2"><strong className="text-slate-900 dark:text-slate-200">Draw.Chat Whiteboard:</strong> Opens the live official <code>draw.chat</code> canvas in a full-viewport workspace with an Info (<code>ⓘ</code>) guide and Triple-Dot (<code>⋮</code>) menu for Home, Reload, Fullscreen, and Theme switching. All Draw.Chat services and intellectual property belong to the Draw.Chat team.</div>
           </div>
         </div>
       </section>

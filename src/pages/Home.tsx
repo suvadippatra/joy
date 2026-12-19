@@ -5,7 +5,7 @@ import { CBTTest } from '../data/cbtData';
 import { useCBTData } from '../hooks/useCBTData';
 import { useSubjectCategories } from '../hooks/useSubjectCategories';
 import React, { useEffect, useState, useRef, useMemo } from 'react';
-import { Upload, X, Leaf, Dna, Activity, FlaskConical, Microscope, Clock, Percent, Target, ArrowRight, Edit3, Check, Sparkles, Database, Calculator, BookOpen, GraduationCap, Layers, FileText, Printer } from 'lucide-react';
+import { Upload, X, Leaf, Dna, Activity, FlaskConical, Microscope, Clock, Percent, Target, ArrowRight, Edit3, Check, Sparkles, Database, Calculator, BookOpen, GraduationCap, Layers, FileText, Printer, Palette } from 'lucide-react';
 import Footer from '../components/Footer';
 import { useReports } from '../hooks/useReports';
 import { PORTAL_SUMMARIES } from '../data/questionBank/registry';
@@ -307,18 +307,18 @@ export default function Home() {
             <Link 
               key={subject} 
               to={`/subject/${subject.toLowerCase()}`}
-              className="relative overflow-hidden h-20 min-[400px]:h-22 sm:h-28 md:h-32 rounded-2xl sm:rounded-3xl flex items-center justify-between px-3.5 py-2.5 sm:px-5 sm:py-4 group shadow-md shadow-blue-500/10 hover:shadow-xl hover:shadow-blue-500/20 dark:shadow-black/40 hover:-translate-y-0.5 transition-all duration-300"
+              className="relative overflow-hidden h-20 min-[400px]:h-22 sm:h-28 md:h-32 rounded-2xl sm:rounded-3xl flex items-center justify-between px-3.5 py-2.5 sm:px-5 sm:py-4 group shadow-md shadow-blue-500/10 hover:shadow-lg dark:shadow-black/40 transition-shadow min-w-0"
             >
               {/* Gradient Background */}
               <div className="absolute inset-0 bg-gradient-to-br from-blue-600 to-indigo-600 opacity-95 group-hover:opacity-100 transition-opacity" />
               <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.15)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.15)_1px,transparent_1px)] bg-[size:16px_16px] opacity-25" />
               
-              <h2 className="relative text-sm min-[380px]:text-base sm:text-xl lg:text-2xl font-extrabold text-white whitespace-nowrap tracking-tight drop-shadow-sm z-10 select-none">
+              <h2 className="relative text-sm min-[380px]:text-base sm:text-xl lg:text-2xl font-extrabold text-white whitespace-nowrap tracking-tight drop-shadow-sm z-10 select-none truncate">
                 {subject}
               </h2>
 
               {/* Clearly visible decorative graphic badge */}
-              <div className="relative z-10 flex items-center justify-center w-8 h-8 min-[400px]:w-9 min-[400px]:h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-white/15 backdrop-blur-sm border border-white/25 text-white shadow-inner group-hover:scale-105 transition-transform shrink-0 ml-2">
+              <div className="relative z-10 flex items-center justify-center w-8 h-8 min-[400px]:w-9 min-[400px]:h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-white/15 border border-white/25 text-white shrink-0 ml-2">
                 {getSubjectIcon(subject)}
               </div>
             </Link>
@@ -382,10 +382,10 @@ export default function Home() {
             Studio &amp; Miscellaneous
           </h2>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4">
             <Link
               to="/qp-maker"
-              className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-indigo-200/80 dark:border-indigo-800/50 hover:border-indigo-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
+              className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-indigo-200/80 dark:border-indigo-800/50 hover:border-indigo-400 shadow-sm hover:shadow-md transition-colors flex items-center justify-between gap-2 group min-w-0"
             >
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block truncate">
@@ -395,12 +395,12 @@ export default function Home() {
                   Question Paper Maker
                 </span>
               </div>
-              <Printer size={18} className="text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform shrink-0" />
+              <Printer size={18} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
             </Link>
 
             <Link
               to="/maker"
-              className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-purple-200/80 dark:border-purple-800/50 hover:border-purple-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
+              className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-purple-200/80 dark:border-purple-800/50 hover:border-purple-400 shadow-sm hover:shadow-md transition-colors flex items-center justify-between gap-2 group min-w-0"
             >
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 block truncate">
@@ -410,12 +410,12 @@ export default function Home() {
                   CBT Exam Maker
                 </span>
               </div>
-              <Sparkles size={18} className="text-purple-600 dark:text-purple-400 group-hover:scale-110 transition-transform shrink-0" />
+              <Sparkles size={18} className="text-purple-600 dark:text-purple-400 shrink-0" />
             </Link>
 
             <Link
               to="/doc-studio"
-              className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-emerald-200/80 dark:border-emerald-800/50 hover:border-emerald-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
+              className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-emerald-200/80 dark:border-emerald-800/50 hover:border-emerald-400 shadow-sm hover:shadow-md transition-colors flex items-center justify-between gap-2 group min-w-0"
             >
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block truncate">
@@ -425,12 +425,12 @@ export default function Home() {
                   Document Studio
                 </span>
               </div>
-              <FileText size={18} className="text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
+              <FileText size={18} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
             </Link>
 
             <Link
               to="/pdf-tools"
-              className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-amber-200/80 dark:border-amber-800/50 hover:border-amber-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
+              className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-amber-200/80 dark:border-amber-800/50 hover:border-amber-400 shadow-sm hover:shadow-md transition-colors flex items-center justify-between gap-2 group min-w-0"
             >
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 block truncate">
@@ -440,14 +440,29 @@ export default function Home() {
                   PDF Tools Suite
                 </span>
               </div>
-              <BookOpen size={18} className="text-amber-600 dark:text-amber-400 group-hover:scale-110 transition-transform shrink-0" />
+              <BookOpen size={18} className="text-amber-600 dark:text-amber-400 shrink-0" />
+            </Link>
+
+            <Link
+              to="/whiteboard"
+              className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-rose-200/80 dark:border-rose-800/50 hover:border-rose-400 shadow-sm hover:shadow-md transition-colors flex items-center justify-between gap-2 group min-w-0"
+            >
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 block truncate">
+                  Live Canvas
+                </span>
+                <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 block truncate">
+                  Draw.Chat Whiteboard
+                </span>
+              </div>
+              <Palette size={18} className="text-rose-600 dark:text-rose-400 shrink-0" />
             </Link>
 
             {miscSubjects.map((subject) => (
               <Link
                 key={subject}
                 to={`/subject/${subject.toLowerCase()}`}
-                className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-slate-200 dark:border-slate-700 hover:border-blue-400 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2 group"
+                className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-slate-800/85 border border-slate-200 dark:border-slate-700 hover:border-blue-400 shadow-sm hover:shadow-md transition-colors flex items-center justify-between gap-2 group min-w-0"
               >
                 <div className="min-w-0">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block truncate">
@@ -464,7 +479,7 @@ export default function Home() {
         </section>
 
         {/* Recent Exams with Categorized Tabs */}
-        <div className="mt-4 sm:mt-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="mt-4 sm:mt-6">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-3 sm:mb-5">
             <h2 className="text-lg sm:text-2xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 truncate">
               Recent Exams
@@ -596,7 +611,7 @@ export default function Home() {
 
       {/* Import & Rename Confirmation Modal */}
       {isUploadModalOpen && pendingImport && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 bg-slate-950/75 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 bg-slate-950/75">
           <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-lg p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 my-auto space-y-4">
             {/* Header */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">

@@ -38,6 +38,7 @@ const DocStudio = lazyWithRetry(() => import('../pages/DocStudio'));
 const QPMaker = lazyWithRetry(() => import('../pages/QPMaker'));
 const WeatherPage = lazyWithRetry(() => import('../pages/WeatherPage'));
 const PdfToolsPage = lazyWithRetry(() => import('../pages/PdfToolsPage'));
+const WhiteboardPage = lazyWithRetry(() => import('../pages/WhiteboardPage'));
 
 function RouteLoader() {
   return (
@@ -82,6 +83,8 @@ export function AnimatedRoutes() {
         <Route path="/notebook" element={<DocStudio />} />
         <Route path="/pdf-tools" element={<PageTransition key="pdf-tools"><PdfToolsPage /></PageTransition>} />
         <Route path="/pdf-tools/:toolId" element={<PageTransition key={location.pathname}><PdfToolsPage /></PageTransition>} />
+        <Route path="/whiteboard" element={<WhiteboardPage />} />
+        <Route path="/drawchat" element={<WhiteboardPage />} />
         <Route path="/weather" element={<WeatherPage />} />
         <Route path="/aakash" element={<WeatherPage />} />
         <Route path="*" element={<PageTransition key="fallback"><Home /></PageTransition>} />

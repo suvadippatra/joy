@@ -68,7 +68,7 @@ export const BookletToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveTo
   const needPad = file ? (cap - (file.info.pageCount % cap)) % cap : 0;
 
   return (
-    <div className="space-y-4">
+    <div className="w-full min-w-0 space-y-4">
       <PdfSingleFilePicker
         activeFile={file}
         onSelectFile={(f) => {
@@ -79,9 +79,9 @@ export const BookletToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveTo
         sessionFiles={sessionFiles}
       />
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <label className="block p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <label className="block min-w-0 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block truncate">
             Sheets / Sig (4n)
           </span>
           <input
@@ -90,12 +90,12 @@ export const BookletToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveTo
             max={20}
             value={sigs}
             onChange={(e) => setSigs(Math.max(1, parseInt(e.target.value, 10) || 1))}
-            className="mt-1 w-full text-sm font-bold bg-transparent text-slate-900 dark:text-white focus:outline-none"
+            className="mt-1 w-full min-w-0 text-sm font-bold bg-transparent text-slate-900 dark:text-white focus:outline-none"
           />
         </label>
 
-        <label className="block p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">
+        <label className="block min-w-0 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block truncate">
             Spine Gap (mm)
           </span>
           <input
@@ -105,12 +105,12 @@ export const BookletToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveTo
             step={0.5}
             value={spineGap}
             onChange={(e) => setSpineGap(Math.max(0, parseFloat(e.target.value) || 0))}
-            className="mt-1 w-full text-sm font-bold bg-transparent text-slate-900 dark:text-white focus:outline-none"
+            className="mt-1 w-full min-w-0 text-sm font-bold bg-transparent text-slate-900 dark:text-white focus:outline-none"
           />
         </label>
 
-        <label className="block p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">
+        <label className="block min-w-0 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block truncate">
             Outer Margin (mm)
           </span>
           <input
@@ -120,11 +120,11 @@ export const BookletToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveTo
             step={0.5}
             value={outerMargin}
             onChange={(e) => setOuterMargin(Math.max(0, parseFloat(e.target.value) || 0))}
-            className="mt-1 w-full text-sm font-bold bg-transparent text-slate-900 dark:text-white focus:outline-none"
+            className="mt-1 w-full min-w-0 text-sm font-bold bg-transparent text-slate-900 dark:text-white focus:outline-none"
           />
         </label>
 
-        <div className="flex flex-col justify-center gap-1.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+        <div className="min-w-0 flex flex-col justify-center gap-1.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
           <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
             <input
               type="checkbox"
@@ -223,7 +223,7 @@ export const NupToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveToRam 
   };
 
   return (
-    <div className="space-y-4">
+    <div className="w-full min-w-0 space-y-4">
       <PdfSingleFilePicker
         activeFile={file}
         onSelectFile={(f) => {
@@ -244,7 +244,7 @@ export const NupToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveToRam 
             key={p.label}
             type="button"
             onClick={() => applyPreset(p.c, p.r, p.o)}
-            className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors ${
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors whitespace-nowrap ${
               cols === p.c && rows === p.r
                 ? 'bg-indigo-600 text-white border-indigo-600'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
@@ -255,32 +255,32 @@ export const NupToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveToRam 
         ))}
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <label className="block p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-          <span className="text-[11px] font-bold text-slate-500 block">Columns × Rows</span>
-          <div className="mt-1 flex items-center gap-1.5">
+      <div className="grid grid-cols-1 min-[440px]:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <label className="block min-w-0 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <span className="text-[11px] font-bold text-slate-500 block truncate">Columns × Rows</span>
+          <div className="mt-1 flex items-center gap-1.5 min-w-0">
             <input
               type="number"
               min={1}
               max={6}
               value={cols}
               onChange={(e) => setCols(Math.max(1, parseInt(e.target.value, 10) || 1))}
-              className="w-12 text-sm font-bold bg-white dark:bg-slate-900 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700"
+              className="flex-1 min-w-0 w-full text-sm font-bold bg-white dark:bg-slate-900 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700"
             />
-            <span className="text-xs font-bold">×</span>
+            <span className="text-xs font-bold shrink-0">×</span>
             <input
               type="number"
               min={1}
               max={6}
               value={rows}
               onChange={(e) => setRows(Math.max(1, parseInt(e.target.value, 10) || 1))}
-              className="w-12 text-sm font-bold bg-white dark:bg-slate-900 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700"
+              className="flex-1 min-w-0 w-full text-sm font-bold bg-white dark:bg-slate-900 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700"
             />
           </div>
         </label>
 
-        <label className="block p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-          <span className="text-[11px] font-bold text-slate-500 block">Sheet Orientation</span>
+        <label className="block min-w-0 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <span className="text-[11px] font-bold text-slate-500 block truncate">Sheet Orientation</span>
           <select
             value={`${paperSize}-${orientation}`}
             onChange={(e) => {
@@ -288,7 +288,7 @@ export const NupToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveToRam 
               setPaperSize(ps as 'A4' | 'Letter');
               setOrientation(or as 'landscape' | 'portrait');
             }}
-            className="mt-1 w-full text-xs font-bold bg-transparent text-slate-900 dark:text-white focus:outline-none"
+            className="mt-1 w-full min-w-0 text-xs font-bold bg-transparent text-slate-900 dark:text-white focus:outline-none"
           >
             <option value="A4-landscape">A4 Landscape</option>
             <option value="A4-portrait">A4 Portrait</option>
@@ -297,16 +297,16 @@ export const NupToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveToRam 
           </select>
         </label>
 
-        <label className="block p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-          <span className="text-[11px] font-bold text-slate-500 block">Margin / Spacing (mm)</span>
-          <div className="mt-1 flex items-center gap-1.5">
+        <label className="block min-w-0 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <span className="text-[11px] font-bold text-slate-500 block truncate">Margin / Spacing (mm)</span>
+          <div className="mt-1 flex items-center gap-1.5 min-w-0">
             <input
               type="number"
               min={0}
               max={30}
               value={marginMm}
               onChange={(e) => setMarginMm(Math.max(0, parseFloat(e.target.value) || 0))}
-              className="w-14 text-sm font-bold bg-white dark:bg-slate-900 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700"
+              className="flex-1 min-w-0 w-full text-sm font-bold bg-white dark:bg-slate-900 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700"
             />
             <input
               type="number"
@@ -314,12 +314,12 @@ export const NupToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveToRam 
               max={30}
               value={gapMm}
               onChange={(e) => setGapMm(Math.max(0, parseFloat(e.target.value) || 0))}
-              className="w-14 text-sm font-bold bg-white dark:bg-slate-900 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700"
+              className="flex-1 min-w-0 w-full text-sm font-bold bg-white dark:bg-slate-900 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700"
             />
           </div>
         </label>
 
-        <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+        <div className="min-w-0 flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
           <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
             <input
               type="checkbox"
@@ -333,7 +333,7 @@ export const NupToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveToRam 
             type="button"
             disabled={!file || busy}
             onClick={handleRun}
-            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40"
+            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40 whitespace-nowrap"
           >
             {busy ? 'Building…' : 'Build N-up'}
           </button>
@@ -438,7 +438,7 @@ export const MergeToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveToRa
   const totalPages = queue.reduce((acc, q) => acc + q.pageCount, 0);
 
   return (
-    <div className="space-y-3.5">
+    <div className="w-full min-w-0 space-y-3.5">
       <input
         ref={inputRef}
         type="file"
@@ -452,26 +452,26 @@ export const MergeToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveToRa
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white whitespace-nowrap"
         >
           <Plus className="w-4 h-4" />
           <span>Add PDF Files</span>
         </button>
 
         {queue.length > 0 && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
             <input
               type="text"
               value={outName}
               onChange={(e) => setOutName(e.target.value)}
               placeholder="merged_output.pdf"
-              className="text-xs font-mono px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+              className="flex-1 min-w-0 sm:w-48 text-xs font-mono px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
             />
             <button
               type="button"
               disabled={queue.length < 2 || busy}
               onClick={handleMerge}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-40 whitespace-nowrap shrink-0"
             >
               <Play className="w-3.5 h-3.5" />
               <span>
@@ -483,14 +483,14 @@ export const MergeToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveToRa
       </div>
 
       {sessionFiles.length > 0 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          <span className="text-[10px] font-bold uppercase text-slate-400 shrink-0">+ From RAM:</span>
+        <div className="w-full max-w-full min-w-0 flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          <span className="text-[10px] font-bold uppercase text-slate-400 shrink-0 whitespace-nowrap">+ From RAM:</span>
           {sessionFiles.map((rf) => (
             <button
               key={rf.id}
               type="button"
               onClick={() => addRamFileToQueue(rf)}
-              className="px-2 py-1 rounded-md text-[11px] font-bold bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-slate-700 dark:text-slate-200 shrink-0"
+              className="px-2 py-1 rounded-md text-[11px] font-bold bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-slate-700 dark:text-slate-200 shrink-0 whitespace-nowrap"
             >
               + {rf.name} ({rf.pageCount}p)
             </button>
@@ -499,13 +499,13 @@ export const MergeToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveToRa
       )}
 
       {queue.length > 0 && (
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 min-w-0">
           {queue.map((item, idx) => (
             <div
               key={item.id}
-              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700"
+              className="min-w-0 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700"
             >
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
                 <span className="w-5 h-5 rounded-md bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 text-[11px] font-extrabold flex items-center justify-center shrink-0">
                   {idx + 1}
                 </span>
@@ -584,7 +584,7 @@ export const SplitToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveToRa
   };
 
   return (
-    <div className="space-y-4">
+    <div className="w-full min-w-0 space-y-4">
       <PdfSingleFilePicker
         activeFile={file}
         onSelectFile={(f) => {
@@ -614,7 +614,7 @@ export const SplitToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveToRa
               if (m.id === 'interval') setParam('2');
               else if (file) setParam(`1-${Math.min(3, file.info.pageCount)}`);
             }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold border whitespace-nowrap ${
               mode === m.id
                 ? 'bg-indigo-600 text-white border-indigo-600'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
@@ -625,7 +625,7 @@ export const SplitToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveToRa
         ))}
       </div>
 
-      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full min-w-0">
         <input
           type="text"
           value={param}
@@ -633,13 +633,13 @@ export const SplitToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveToRa
           placeholder={
             mode === 'interval' ? 'Pages per chunk (e.g. 2)' : 'Page ranges (e.g. 1-3, 5, 7-9)'
           }
-          className="flex-1 text-xs font-mono px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+          className="w-full sm:flex-1 min-w-0 text-xs font-mono px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
         />
         <button
           type="button"
           disabled={!file || busy}
           onClick={handleRun}
-          className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40 shrink-0"
+          className="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40 shrink-0 whitespace-nowrap"
         >
           {busy ? 'Splitting…' : 'Split PDF'}
         </button>
@@ -716,7 +716,7 @@ export const RearrangeToolView: React.FC<SubToolProps> = ({ sessionFiles, onSave
   };
 
   return (
-    <div className="space-y-4">
+    <div className="w-full min-w-0 space-y-4">
       <PdfSingleFilePicker
         activeFile={file}
         onSelectFile={initOrder}
@@ -726,11 +726,11 @@ export const RearrangeToolView: React.FC<SubToolProps> = ({ sessionFiles, onSave
       {file && order.length > 0 && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setOrder((prev) => [...prev].reverse())}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 whitespace-nowrap"
               >
                 <ArrowLeftRight className="w-3.5 h-3.5" /> Reverse
               </button>
@@ -739,7 +739,7 @@ export const RearrangeToolView: React.FC<SubToolProps> = ({ sessionFiles, onSave
                 onClick={() =>
                   setOrder(Array.from({ length: file.info.pageCount }, (_, i) => i))
                 }
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 whitespace-nowrap"
               >
                 <RotateCcw className="w-3.5 h-3.5" /> Reset
               </button>
@@ -748,17 +748,17 @@ export const RearrangeToolView: React.FC<SubToolProps> = ({ sessionFiles, onSave
               type="button"
               disabled={busy}
               onClick={handleRun}
-              className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white"
+              className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white whitespace-nowrap"
             >
               {busy ? 'Saving…' : `Build PDF (${order.length}p)`}
             </button>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2 max-h-64 overflow-y-auto p-1">
+          <div className="grid grid-cols-2 min-[480px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 max-h-64 overflow-y-auto p-1">
             {order.map((origIdx, posIdx) => (
               <div
                 key={`${posIdx}-${origIdx}`}
-                className="flex flex-col justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700"
+                className="min-w-0 flex flex-col justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold text-slate-400">#{posIdx + 1}</span>
@@ -852,7 +852,7 @@ export const CompressToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveT
   };
 
   return (
-    <div className="space-y-4">
+    <div className="w-full min-w-0 space-y-4">
       <PdfSingleFilePicker
         activeFile={file}
         onSelectFile={(f) => {

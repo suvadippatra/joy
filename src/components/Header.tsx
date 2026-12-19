@@ -237,7 +237,7 @@ export default function Header({
 
   return (
     <>
-      <header className="sticky top-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-blue-200/70 dark:border-blue-800/50 transition-colors">
+      <header className="sticky top-0 z-50 bg-white/95 dark:bg-slate-900/95 border-b border-blue-200/70 dark:border-blue-800/50">
         {/* Mobile Expanded Search Bar Overlay (replaces heading cleanly while searching) */}
         {mobileSearchOpen && !hideControls ? (
           <div className="md:hidden relative px-3 py-2 flex items-center gap-2">

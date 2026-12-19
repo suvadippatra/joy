@@ -51,6 +51,7 @@ import {
   exportFullWebsiteBackup,
   importFullWebsiteBackup,
 } from '../utils/siteBackupManager';
+import { WM_TEMPLATE_CACHE_NAME } from '../utils/watermarkTemplateCache';
 
 type SettingsTabId = 'appearance' | 'offline' | 'database' | 'guide';
 
@@ -288,6 +289,32 @@ export default function Settings() {
       );
     } catch {
       setCleanFeedback('Failed to clean cached tests.');
+    } finally {
+      setIsCleaning(false);
+      setTimeout(() => setCleanFeedback(null), 4000);
+    }
+  };
+
+  const handleRefreshAppCache = async () => {
+    setIsCleaning(true);
+    setCleanFeedback(null);
+    try {
+      if ('caches' in window) {
+        const cacheNames = await caches.keys();
+        for (const name of cacheNames) {
+          // Preserve offline saved watermark templates across regular app cache refreshes
+          if (name === WM_TEMPLATE_CACHE_NAME) continue;
+          await caches.delete(name);
+        }
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update().catch(() => undefined)));
+      }
+      await refreshStorageMetrics();
+      setCleanFeedback('App shell cache refreshed (saved watermark template preserved).');
+    } catch {
+      setCleanFeedback('Failed to refresh app cache.');
     } finally {
       setIsCleaning(false);
       setTimeout(() => setCleanFeedback(null), 4000);
@@ -888,7 +915,17 @@ export default function Settings() {
                 </div>
               )}
 
-              <div className="flex flex-col sm:flex-row gap-2 pt-1">
+              <div className="flex flex-col sm:flex-row flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => void handleRefreshAppCache()}
+                  disabled={isCleaning}
+                  className="flex items-center justify-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 transition-colors disabled:opacity-50"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Refresh App Cache</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => void handleClearCachedTests()}

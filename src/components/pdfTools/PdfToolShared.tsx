@@ -62,7 +62,7 @@ export const PdfSingleFilePicker: React.FC<PdfSingleFilePickerProps> = ({
   };
 
   return (
-    <div className="space-y-2.5">
+    <div className="w-full min-w-0 space-y-2.5">
       <input
         ref={inputRef}
         type="file"
@@ -79,33 +79,33 @@ export const PdfSingleFilePicker: React.FC<PdfSingleFilePickerProps> = ({
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={loading}
-          className="w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-500 dark:hover:border-indigo-400 bg-slate-50/70 dark:bg-slate-800/40 transition-colors text-left"
+          className="w-full min-w-0 flex items-center justify-between gap-2.5 px-3.5 sm:px-4 py-3.5 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-500 dark:hover:border-indigo-400 bg-slate-50/70 dark:bg-slate-800/40 transition-colors text-left"
         >
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             <div className="w-9 h-9 rounded-lg bg-indigo-600/10 dark:bg-indigo-400/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
               <Upload className="w-4 h-4" />
             </div>
-            <span className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
+            <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
               {loading ? 'Reading PDF in RAM…' : 'Select PDF File (RAM-Only)'}
             </span>
           </div>
-          <span className="text-[11px] font-bold px-2.5 py-1 rounded-md bg-indigo-600 text-white shrink-0">
+          <span className="text-[11px] font-bold px-2.5 py-1 rounded-md bg-indigo-600 text-white shrink-0 whitespace-nowrap">
             Browse
           </span>
         </button>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="w-full min-w-0 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 flex-1">
             <FileText className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-            <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate max-w-[180px] sm:max-w-xs">
+            <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate max-w-full sm:max-w-xs">
               {activeFile.name}
             </span>
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 max-w-full truncate">
               {activeFile.info.pageCount}p · {activeFile.info.widthMm}×{activeFile.info.heightMm}mm ·{' '}
               {formatByteSize(activeFile.bytes.byteLength)}
             </span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             {activeFile.info.pageCount > 0 && (
               <button
                 type="button"
@@ -120,7 +120,7 @@ export const PdfSingleFilePicker: React.FC<PdfSingleFilePickerProps> = ({
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-500"
+              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-500 whitespace-nowrap"
             >
               Change
             </button>
@@ -137,8 +137,8 @@ export const PdfSingleFilePicker: React.FC<PdfSingleFilePickerProps> = ({
       )}
 
       {sessionFiles.length > 0 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0">
+        <div className="w-full max-w-full min-w-0 flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0 whitespace-nowrap">
             <Cpu className="w-3 h-3" /> RAM Buffer:
           </span>
           {sessionFiles.map((rf) => (
@@ -146,7 +146,7 @@ export const PdfSingleFilePicker: React.FC<PdfSingleFilePickerProps> = ({
               key={rf.id}
               type="button"
               onClick={() => handleLoadFromRam(rf)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/70 hover:bg-indigo-100 shrink-0"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/70 hover:bg-indigo-100 shrink-0 whitespace-nowrap"
             >
               <span className="truncate max-w-[130px]">{rf.name}</span>
               <span className="opacity-70">({rf.pageCount}p)</span>
@@ -319,21 +319,21 @@ export const PdfOutputList: React.FC<PdfOutputListProps> = ({
   };
 
   return (
-    <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
-      <div className="flex items-center justify-between">
+    <div className="w-full min-w-0 mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+      <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
           RAM Output ({artifacts.length})
         </span>
         <button
           type="button"
           onClick={onClearOutputs}
-          className="text-[11px] font-bold text-slate-500 hover:text-rose-500"
+          className="text-[11px] font-bold text-slate-500 hover:text-rose-500 shrink-0"
         >
           Clear Outputs
         </button>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2 w-full min-w-0">
         {artifacts.map((item) => {
           const currentName = names[item.id] ?? item.filename;
           const isPdf = item.mimeType === 'application/pdf' && Boolean(item.bytes);
@@ -341,9 +341,9 @@ export const PdfOutputList: React.FC<PdfOutputListProps> = ({
           return (
             <div
               key={item.id}
-              className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-2.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-800/50"
+              className="w-full min-w-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-2.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-800/50"
             >
-              <div className="flex items-center gap-2 min-w-0 flex-1">
+              <div className="flex items-center gap-2 min-w-0 flex-1 w-full sm:w-auto">
                 {item.dataUrl && item.mimeType.startsWith('image/') && (
                   <img
                     src={item.dataUrl}
@@ -352,7 +352,7 @@ export const PdfOutputList: React.FC<PdfOutputListProps> = ({
                   />
                 )}
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
                       {item.label}
                     </span>
@@ -370,12 +370,12 @@ export const PdfOutputList: React.FC<PdfOutputListProps> = ({
                     value={currentName}
                     onChange={(e) => setNames((p) => ({ ...p, [item.id]: e.target.value }))}
                     aria-label="Output filename"
-                    className="mt-1 w-full max-w-xs text-xs font-mono px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+                    className="mt-1 w-full min-w-0 sm:max-w-xs text-xs font-mono px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                 {isPdf && item.pageCount && item.pageCount > 0 && (
                   <button
                     type="button"
@@ -391,7 +391,7 @@ export const PdfOutputList: React.FC<PdfOutputListProps> = ({
                     type="button"
                     onClick={() => handleKeepInRam(item)}
                     disabled={savedIds[item.id]}
-                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-indigo-600 dark:text-indigo-400 hover:border-indigo-500 disabled:opacity-60"
+                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-indigo-600 dark:text-indigo-400 hover:border-indigo-500 disabled:opacity-60 whitespace-nowrap"
                     title="Send to RAM Buffer for chaining into another PDF tool"
                   >
                     {savedIds[item.id] ? (
@@ -408,7 +408,7 @@ export const PdfOutputList: React.FC<PdfOutputListProps> = ({
                 <button
                   type="button"
                   onClick={() => triggerDownload(item)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs whitespace-nowrap"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download</span>

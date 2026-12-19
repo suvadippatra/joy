@@ -37,7 +37,7 @@ export default function Footer() {
   ];
 
   return (
-    <footer className="w-full mt-6 sm:mt-8 py-6 sm:py-8 px-3 sm:px-6 lg:px-8 border-t border-slate-200/50 dark:border-slate-800/50 bg-white/30 dark:bg-slate-900/30 backdrop-blur-md">
+    <footer className="w-full mt-6 sm:mt-8 py-6 sm:py-8 px-3 sm:px-6 lg:px-8 border-t border-slate-200/70 dark:border-slate-800/70 bg-white/85 dark:bg-slate-900/85">
       <div className="max-w-5xl mx-auto">
         <div className="text-center mb-4 sm:mb-6">
           <h2 className="text-lg sm:text-xl font-bold text-slate-800 dark:text-slate-100">Why Use CBT Hub?</h2>
@@ -46,7 +46,7 @@ export default function Footer() {
         
         <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
           {features.map((f, i) => (
-            <div key={i} className="flex flex-col items-center text-center p-3 sm:p-5 rounded-2xl bg-white/50 dark:bg-slate-800/50 border border-slate-200/50 dark:border-slate-700/50 shadow-xs hover:shadow-md transition-all hover:-translate-y-0.5">
+            <div key={i} className="flex flex-col items-center text-center p-3 sm:p-5 rounded-2xl bg-white/80 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 shadow-xs">
               <div className="p-2 sm:p-2.5 bg-white dark:bg-slate-900 rounded-xl shadow-xs mb-2 sm:mb-3 border border-slate-100 dark:border-slate-800 shrink-0">
                 {f.icon}
               </div>
@@ -61,9 +61,9 @@ export default function Footer() {
           <Link
             to="/maker"
             id="cbt-maker-cta-btn"
-            className="group relative inline-flex items-center justify-center gap-2.5 px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-700 hover:via-indigo-700 hover:to-purple-700 text-white font-bold text-xs sm:text-sm shadow-xl shadow-indigo-500/25 hover:shadow-indigo-500/40 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 max-w-xl text-center"
+            className="group relative inline-flex items-center justify-center gap-2.5 px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-700 hover:via-indigo-700 hover:to-purple-700 text-white font-bold text-xs sm:text-sm shadow-lg shadow-indigo-500/20 hover:shadow-indigo-500/35 transition-colors duration-200 max-w-xl text-center"
           >
-            <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 animate-pulse shrink-0" />
+            <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 shrink-0" />
             <span className="text-center tracking-tight">
               Start creating tests by pasting CBT format and attaching images
             </span>
