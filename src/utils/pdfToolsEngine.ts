@@ -1,5 +1,6 @@
 import { PdfInspectInfo, PdfOutputArtifact } from '../types/pdfTools';
 import { unlockDefaultWatermark, getUnlockedWatermarkDataUrl } from './watermarkVault';
+import { normalizeImageBytesForPdf } from './watermarkTemplateCache';
 
 declare global {
   interface Window {
@@ -776,15 +777,15 @@ export async function runPdfToImages(
 }
 
 // ============================================================================
-// 8. ADD WATERMARK (Text / Custom Image / Default Encrypted Vault Logo)
+// 8. ADD WATERMARK (Text / Custom Image / Saved Template / Encrypted Vault)
 // ============================================================================
 export interface AddWatermarkOptions {
-  mode: 'text' | 'image' | 'vault';
+  mode: 'text' | 'image' | 'saved' | 'vault';
   text: string;
   fontSize: number;
   textColorHex: string;
   imageBytes?: Uint8Array;
-  imageMime?: 'image/png' | 'image/jpeg';
+  imageMime?: string;
   vaultPassword?: string;
   vaultTintHex?: string;
   scalePercent: number;
@@ -858,18 +859,28 @@ export async function runPdfAddWatermark(
   const rad = (pdfAngle * Math.PI) / 180;
 
   let embeddedImg: any = null;
-  if (opts.mode === 'image') {
-    if (!opts.imageBytes) throw new Error('Upload a watermark image first');
+  if (opts.mode === 'image' || opts.mode === 'saved') {
+    if (!opts.imageBytes) {
+      throw new Error(
+        opts.mode === 'saved'
+          ? 'No saved watermark template available'
+          : 'Upload a watermark image first'
+      );
+    }
+    const normalized = await normalizeImageBytesForPdf(
+      opts.imageBytes,
+      opts.imageMime || 'image/png'
+    );
     embeddedImg =
-      opts.imageMime === 'image/jpeg'
-        ? await doc.embedJpg(opts.imageBytes)
-        : await doc.embedPng(opts.imageBytes);
+      normalized.mime === 'image/jpeg'
+        ? await doc.embedJpg(normalized.bytes)
+        : await doc.embedPng(normalized.bytes);
   } else if (opts.mode === 'vault') {
     let svgUrl = getUnlockedWatermarkDataUrl();
     if (!svgUrl && opts.vaultPassword) {
       svgUrl = (await unlockDefaultWatermark(opts.vaultPassword)) || '';
     }
-    if (!svgUrl) throw new Error('Unlock the Default Watermark Vault with a valid password first');
+    if (!svgUrl) throw new Error('Unlock the Protected Default watermark first');
     const { pngBytes } = await rasterizeSvgDataUrlToPngBytes(svgUrl, opts.vaultTintHex);
     embeddedImg = await doc.embedPng(pngBytes);
   }
@@ -938,168 +949,6 @@ export async function runPdfAddWatermark(
   };
 }
 
-// ============================================================================
-// 9. REMOVE WATERMARK & PRECISION REDACTION MASK
-// ============================================================================
-export interface RemoveWatermarkOptions {
-  stripAnnotations: boolean;
-  keywordText: string;
-  maskLargeImages: boolean;
-  imageThresholdPx: number;
-  enableBoxMask: boolean;
-  boxXPercent: number;
-  boxYPercent: number;
-  boxWPercent: number;
-  boxHPercent: number;
-  maskColorHex: string;
-  pageRange: string;
-  baseName: string;
-}
-
-export async function runPdfRemoveWatermark(
-  srcBytes: Uint8Array,
-  opts: RemoveWatermarkOptions
-): Promise<{ artifact: PdfOutputArtifact; report: string }> {
-  const PDFLib = await ensurePdfLibLoaded();
-  const { PDFDocument, PDFName, PDFDict, rgb } = PDFLib;
-
-  const doc = await PDFDocument.load(srcBytes.slice(0), { ignoreEncryption: true });
-  const total = doc.getPageCount();
-  const targetIndices = new Set(parsePageRangeString(opts.pageRange, total));
-  const pages = doc.getPages();
-  const maskRgb = hexToRgbNormalized(opts.maskColorHex || '#ffffff');
-
-  let annotsRemoved = 0;
-  let textCovered = 0;
-  let imagesCovered = 0;
-  let boxesDrawn = 0;
-
-  // Strategy 1: Strip Annotation Stamps (/Annots)
-  if (opts.stripAnnotations) {
-    pages.forEach((page: any, idx: number) => {
-      if (!targetIndices.has(idx)) return;
-      try {
-        const annots = page.node.lookup(PDFName.of('Annots'));
-        if (annots && typeof annots.size === 'function') {
-          annotsRemoved += annots.size();
-        }
-        page.node.delete(PDFName.of('Annots'));
-      } catch {
-        // Ignore pages without Annots
-      }
-    });
-  }
-
-  // Strategy 2: Keyword Text Coordinate Overdraw via PDF.js
-  const keyword = (opts.keywordText || '').trim().toLowerCase();
-  if (keyword) {
-    const pdfjsLib = await ensurePdfJsLoaded();
-    const jsPdf = await pdfjsLib.getDocument({ data: srcBytes.slice(0) }).promise;
-    for (let i = 1; i <= jsPdf.numPages; i++) {
-      if (!targetIndices.has(i - 1)) continue;
-      const jsPage = await jsPdf.getPage(i);
-      const textContent = await jsPage.getTextContent();
-      const pdfPage = pages[i - 1];
-
-      for (const item of textContent.items) {
-        if (item.str && item.str.toLowerCase().includes(keyword)) {
-          const tx = item.transform[4];
-          const ty = item.transform[5];
-          const th = Math.max(Math.abs(item.transform[3]), Math.abs(item.transform[0]), 14);
-          const tw = item.width > 0 ? item.width : item.str.length * th * 0.65;
-
-          pdfPage.drawRectangle({
-            x: tx - 3,
-            y: ty - th * 0.25,
-            width: tw + 6,
-            height: th * 1.35,
-            color: rgb(maskRgb.r, maskRgb.g, maskRgb.b),
-          });
-          textCovered++;
-        }
-      }
-    }
-  }
-
-  // Strategy 3: Large XObject Image Masking
-  if (opts.maskLargeImages) {
-    const threshold = Math.max(50, opts.imageThresholdPx || 220);
-    pages.forEach((page: any, idx: number) => {
-      if (!targetIndices.has(idx)) return;
-      try {
-        const resources = page.node.lookup(PDFName.of('Resources'));
-        if (!resources) return;
-        const xObj = resources.lookup(PDFName.of('XObject'));
-        if (!xObj || !(xObj instanceof PDFDict)) return;
-
-        for (const [, val] of xObj.entries()) {
-          const obj = doc.context.lookup(val);
-          if (!obj || !obj.dict) continue;
-          const sub = obj.dict.get(PDFName.of('Subtype'));
-          if (!sub || sub.toString() !== '/Image') continue;
-
-          const wObj = obj.dict.get(PDFName.of('Width'));
-          const hObj = obj.dict.get(PDFName.of('Height'));
-          const w = wObj && typeof wObj.asNumber === 'function' ? wObj.asNumber() : 0;
-          const h = hObj && typeof hObj.asNumber === 'function' ? hObj.asNumber() : 0;
-
-          if (w >= threshold || h >= threshold) {
-            const { width, height } = page.getSize();
-            page.drawRectangle({
-              x: width * 0.12,
-              y: height * 0.22,
-              width: width * 0.76,
-              height: height * 0.56,
-              color: rgb(maskRgb.r, maskRgb.g, maskRgb.b),
-            });
-            imagesCovered++;
-            break;
-          }
-        }
-      } catch {
-        // Ignore non-standard XObject dictionaries
-      }
-    });
-  }
-
-  // Strategy 4: Precision Redaction Mask Box (X%, Y%, W%, H%)
-  if (opts.enableBoxMask) {
-    pages.forEach((page: any, idx: number) => {
-      if (!targetIndices.has(idx)) return;
-      const { width, height } = page.getSize();
-      const rectW = (opts.boxWPercent / 100) * width;
-      const rectH = (opts.boxHPercent / 100) * height;
-      const rectX = (opts.boxXPercent / 100) * width;
-      const rectY = height - (opts.boxYPercent / 100) * height - rectH;
-
-      page.drawRectangle({
-        x: rectX,
-        y: rectY,
-        width: rectW,
-        height: rectH,
-        color: rgb(maskRgb.r, maskRgb.g, maskRgb.b),
-      });
-      boxesDrawn++;
-    });
-  }
-
-  const outBytes = new Uint8Array(await doc.save({ useObjectStreams: true }));
-  const cleanBase = (opts.baseName || 'document').replace(/\.pdf$/i, '');
-
-  return {
-    report: `Stripped ${annotsRemoved} annotations · Masked ${textCovered} text hits · Covered ${imagesCovered} XObjects · Applied ${boxesDrawn} precision masks`,
-    artifact: {
-      id: `wm-clean-${Date.now()}`,
-      filename: `${cleanBase}_cleaned.pdf`,
-      label: 'Cleaned & Redacted PDF',
-      mimeType: 'application/pdf',
-      bytes: outBytes,
-      sizeBytes: outBytes.byteLength,
-      pageCount: total,
-      metaBadge: `${targetIndices.size}p processed`,
-    },
-  };
-}
 
 // ============================================================================
 // 10. UNLOCK PDF

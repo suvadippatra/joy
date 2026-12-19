@@ -2,29 +2,36 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   Lock,
   Unlock,
-  KeyRound,
   Image as ImageIcon,
   ShieldCheck,
   Play,
   Contrast,
   ChevronLeft,
   ChevronRight,
+  Bookmark,
+  Trash2,
+  RefreshCw,
 } from 'lucide-react';
 import { PdfOutputArtifact, PdfRamFile } from '../../types/pdfTools';
 import {
   renderPdfPagePreview,
   runPdfAddWatermark,
   runPdfColorInvert,
-  runPdfRemoveWatermark,
   runPdfToImages,
   runPdfUnlock,
   runPdfVerifiedStamp,
 } from '../../utils/pdfToolsEngine';
+import { getUnlockedWatermarkDataUrl } from '../../utils/watermarkVault';
 import {
-  getUnlockedWatermarkDataUrl,
-  unlockDefaultWatermark,
-} from '../../utils/watermarkVault';
+  deleteWatermarkTemplate,
+  hasWatermarkTemplate,
+  loadWatermarkTemplate,
+  SavedWatermarkTemplate,
+  saveWatermarkTemplate,
+} from '../../utils/watermarkTemplateCache';
 import { ActivePdfFile, PdfOutputList, PdfSingleFilePicker } from './PdfToolShared';
+import { WatermarkPasswordModal } from './WatermarkPasswordModal';
+export { RemoveWatermarkToolView } from './RemoveWatermarkToolView';
 
 interface SubToolProps {
   sessionFiles: PdfRamFile[];
@@ -32,24 +39,45 @@ interface SubToolProps {
 }
 
 // ============================================================================
-// 7. ADD WATERMARK VIEW (Text / Custom Image / Default Vault Logo + Live A4 Sim)
+// 7. ADD WATERMARK VIEW (Source-First: Text / Custom Image / Saved Template / Protected Default)
 // ============================================================================
+type WatermarkSourceMode = 'none' | 'text' | 'image' | 'saved' | 'vault';
+
+function tintSvgDataUrl(svgDataUrl: string, tintHex: string): string {
+  if (!tintHex || !svgDataUrl.startsWith('data:image/svg+xml;base64,')) {
+    return svgDataUrl;
+  }
+  try {
+    const b64 = svgDataUrl.replace('data:image/svg+xml;base64,', '');
+    let svgText = atob(b64);
+    svgText = svgText.replace(/fill="(?!none)[^"]*"/gi, `fill="${tintHex}"`);
+    return `data:image/svg+xml;base64,${btoa(svgText)}`;
+  } catch {
+    return svgDataUrl;
+  }
+}
+
 export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onSaveToRam }) => {
   const imgInputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<ActivePdfFile | null>(null);
-  const [mode, setMode] = useState<'text' | 'image' | 'vault'>('text');
+  const [mode, setMode] = useState<WatermarkSourceMode>('none');
+
   const [text, setText] = useState('CONFIDENTIAL');
   const [fontSize, setFontSize] = useState(44);
   const [textColor, setTextColor] = useState('#1e293b');
 
   const [imgBytes, setImgBytes] = useState<Uint8Array | undefined>(undefined);
-  const [imgMime, setImgMime] = useState<'image/png' | 'image/jpeg'>('image/png');
+  const [imgMime, setImgMime] = useState<string>('image/png');
+  const [imgName, setImgName] = useState<string>('');
   const [imgPreviewUrl, setImgPreviewUrl] = useState<string>('');
 
-  const [vaultPwd, setVaultPwd] = useState('');
+  const [savedTemplate, setSavedTemplate] = useState<SavedWatermarkTemplate | null>(null);
+  const [hasSaved, setHasSaved] = useState(false);
+  const [templateNotice, setTemplateNotice] = useState('');
+
+  const [vaultModalOpen, setVaultModalOpen] = useState(false);
   const [vaultSvgUrl, setVaultSvgUrl] = useState<string>(() => getUnlockedWatermarkDataUrl());
   const [vaultTint, setVaultTint] = useState('#4f46e5');
-  const [vaultStatus, setVaultStatus] = useState('');
 
   const [scalePercent, setScalePercent] = useState(42);
   const [opacity, setOpacity] = useState(0.22);
@@ -63,6 +91,10 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
   const [outputs, setOutputs] = useState<PdfOutputArtifact[]>([]);
 
   useEffect(() => {
+    hasWatermarkTemplate().then(setHasSaved).catch(() => setHasSaved(false));
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (imgPreviewUrl && imgPreviewUrl.startsWith('blob:')) {
         URL.revokeObjectURL(imgPreviewUrl);
@@ -73,26 +105,71 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
   const handleImageUpload = async (f: File) => {
     const buf = await f.arrayBuffer();
     const bytes = new Uint8Array(buf);
-    const mime = f.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+    const mime = f.type || 'image/png';
     if (imgPreviewUrl && imgPreviewUrl.startsWith('blob:')) {
       URL.revokeObjectURL(imgPreviewUrl);
     }
     const url = URL.createObjectURL(new Blob([bytes.slice(0)], { type: mime }));
     setImgBytes(bytes);
     setImgMime(mime);
+    setImgName(f.name);
     setImgPreviewUrl(url);
+    setTemplateNotice('');
+    setError('');
   };
 
-  const handleUnlockVault = async () => {
-    setVaultStatus('');
-    const unlocked = await unlockDefaultWatermark(vaultPwd);
-    if (unlocked) {
-      setVaultSvgUrl(unlocked);
-      setVaultPwd('');
-      setVaultStatus('Unlocked');
-    } else {
-      setVaultStatus('Invalid Vault Key');
+  const handleRemoveCustomImage = () => {
+    if (imgPreviewUrl && imgPreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(imgPreviewUrl);
     }
+    setImgBytes(undefined);
+    setImgName('');
+    setImgPreviewUrl('');
+    setTemplateNotice('');
+    if (imgInputRef.current) imgInputRef.current.value = '';
+  };
+
+  const handleSaveTemplateOffline = async () => {
+    if (!imgBytes) return;
+    try {
+      await saveWatermarkTemplate(imgBytes, imgMime, imgName || 'Custom Watermark');
+      const loaded = await loadWatermarkTemplate();
+      setSavedTemplate(loaded);
+      setHasSaved(true);
+      setTemplateNotice('Saved offline in browser template cache.');
+    } catch (e: any) {
+      setError(e?.message || 'Could not save template offline.');
+    }
+  };
+
+  const handleSelectMode = async (nextMode: WatermarkSourceMode) => {
+    setError('');
+    setTemplateNotice('');
+    if (nextMode === 'vault') {
+      const existing = getUnlockedWatermarkDataUrl();
+      if (existing) {
+        setVaultSvgUrl(existing);
+        setMode('vault');
+      } else {
+        setVaultModalOpen(true);
+      }
+      return;
+    }
+    if (nextMode === 'saved') {
+      setMode('saved');
+      const loaded = await loadWatermarkTemplate();
+      setSavedTemplate(loaded);
+      setHasSaved(Boolean(loaded));
+      return;
+    }
+    setMode(nextMode);
+  };
+
+  const handleDeleteSavedTemplate = async () => {
+    await deleteWatermarkTemplate();
+    setSavedTemplate(null);
+    setHasSaved(false);
+    setTemplateNotice('Saved template removed from offline cache.');
   };
 
   const applyPosPreset = (x: number, y: number, rot: number) => {
@@ -101,8 +178,16 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
     setRotationDeg(rot);
   };
 
+  const sourceReady =
+    (mode === 'text' && text.trim().length > 0) ||
+    (mode === 'image' && Boolean(imgBytes && imgPreviewUrl)) ||
+    (mode === 'saved' && Boolean(savedTemplate)) ||
+    (mode === 'vault' && Boolean(vaultSvgUrl));
+
+  const tintedVaultPreview = vaultSvgUrl ? tintSvgDataUrl(vaultSvgUrl, vaultTint) : '';
+
   const handleRun = async () => {
-    if (!file) return;
+    if (!file || !sourceReady || mode === 'none') return;
     setBusy(true);
     setError('');
     try {
@@ -111,8 +196,8 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
         text,
         fontSize,
         textColorHex: textColor,
-        imageBytes: imgBytes,
-        imageMime: imgMime,
+        imageBytes: mode === 'saved' ? savedTemplate?.bytes : imgBytes,
+        imageMime: mode === 'saved' ? savedTemplate?.mime : imgMime,
         vaultTintHex: vaultTint,
         scalePercent,
         opacity,
@@ -141,31 +226,44 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
         sessionFiles={sessionFiles}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
         <div className="lg:col-span-2 space-y-3">
-          {/* Mode Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: 'text', label: 'Text Watermark' },
-                { id: 'image', label: 'Custom Image (RAM)' },
-                { id: 'vault', label: 'Default Vault Logo' },
-              ] as const
-            ).map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setMode(m.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
-                  mode === m.id
-                    ? 'bg-indigo-600 text-white border-indigo-600'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
+          {/* Step 1: Source-First Selection */}
+          <div className="space-y-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+              1. Choose Watermark Source
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'none', label: 'None' },
+                  { id: 'text', label: 'Text' },
+                  { id: 'image', label: 'Custom Image' },
+                  { id: 'saved', label: hasSaved ? 'Saved Template' : 'Saved Template (Empty)' },
+                  { id: 'vault', label: vaultSvgUrl ? 'Protected Default (Unlocked)' : 'Protected Default' },
+                ] as Array<{ id: WatermarkSourceMode; label: string }>
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => handleSelectMode(m.id)}
+                  className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap ${
+                    mode === m.id
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
           </div>
+
+          {mode === 'none' && (
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">
+              Select a watermark source above first. Placement, size, opacity, and rotation controls appear once a source is ready.
+            </div>
+          )}
 
           {mode === 'text' && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -175,6 +273,7 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
                   type="text"
                   value={text}
                   onChange={(e) => setText(e.target.value)}
+                  placeholder="Enter watermark text"
                   className="mt-1 w-full text-xs font-bold bg-transparent text-slate-900 dark:text-white focus:outline-none"
                 />
               </label>
@@ -202,80 +301,149 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
           )}
 
           {mode === 'image' && (
-            <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
               <input
                 ref={imgInputRef}
                 type="file"
-                accept="image/png,image/jpeg"
+                accept="image/png,image/jpeg,image/svg+xml,image/webp"
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) handleImageUpload(f);
                 }}
               />
-              <button
-                type="button"
-                onClick={() => imgInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white"
-              >
-                <ImageIcon className="w-3.5 h-3.5" />
-                <span>{imgBytes ? 'Change Image' : 'Select PNG / JPG'}</span>
-              </button>
-              <label className="flex items-center gap-2 text-xs font-bold">
-                <span>Scale: {scalePercent}%</span>
-                <input
-                  type="range"
-                  min={10}
-                  max={100}
-                  value={scalePercent}
-                  onChange={(e) => setScalePercent(parseInt(e.target.value, 10))}
-                  className="w-24"
-                />
-              </label>
+              {!imgBytes ? (
+                <button
+                  type="button"
+                  onClick={() => imgInputRef.current?.click()}
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition-colors"
+                >
+                  <ImageIcon className="w-4 h-4" />
+                  <span>Upload Watermark Image (PNG / JPG / SVG / WebP)</span>
+                </button>
+              ) : (
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate max-w-xs">
+                      {imgName || 'Custom Image Ready'}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => imgInputRef.current?.click()}
+                        className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-indigo-500"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Replace</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRemoveCustomImage}
+                        className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 hover:bg-rose-500/20"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveTemplateOffline}
+                        className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white"
+                      >
+                        <Bookmark className="w-3.5 h-3.5" />
+                        <span>Save Template (Offline)</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-3 text-xs font-bold text-slate-700 dark:text-slate-200">
+                    <span className="whitespace-nowrap">Scale: {scalePercent}%</span>
+                    <input
+                      type="range"
+                      min={10}
+                      max={100}
+                      value={scalePercent}
+                      onChange={(e) => setScalePercent(parseInt(e.target.value, 10))}
+                      className="flex-1"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
+
+          {mode === 'saved' && (
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
+              {!savedTemplate ? (
+                <div className="text-xs text-slate-600 dark:text-slate-400 space-y-2">
+                  <p>
+                    No offline watermark template is cached yet. Switch to <strong>Custom Image</strong>, upload your logo, and click <strong>Save Template (Offline)</strong>.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                      <Bookmark className="w-4 h-4" />
+                      <span>{savedTemplate.name} (Offline Cache)</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleDeleteSavedTemplate}
+                      className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 hover:bg-rose-500/20"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete Saved Template</span>
+                    </button>
+                  </div>
+                  <label className="flex items-center gap-3 text-xs font-bold text-slate-700 dark:text-slate-200">
+                    <span className="whitespace-nowrap">Scale: {scalePercent}%</span>
+                    <input
+                      type="range"
+                      min={10}
+                      max={100}
+                      value={scalePercent}
+                      onChange={(e) => setScalePercent(parseInt(e.target.value, 10))}
+                      className="flex-1"
+                    />
+                  </label>
+                </div>
+              )}
             </div>
           )}
 
           {mode === 'vault' && (
-            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
               {!vaultSvgUrl ? (
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <KeyRound className="w-4 h-4 text-amber-500 shrink-0" />
-                  <input
-                    type="password"
-                    value={vaultPwd}
-                    onChange={(e) => setVaultPwd(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleUnlockVault()}
-                    placeholder="Vault password"
-                    className="text-xs px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
-                  />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-slate-600 dark:text-slate-400">
+                    Protected Default watermark is locked.
+                  </span>
                   <button
                     type="button"
-                    onClick={handleUnlockVault}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white"
+                    onClick={() => setVaultModalOpen(true)}
+                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white"
                   >
-                    Unlock
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>Enter Password</span>
                   </button>
-                  {vaultStatus && (
-                    <span className="text-[11px] font-bold text-rose-500">{vaultStatus}</span>
-                  )}
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center justify-between gap-3 w-full">
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                    <ShieldCheck className="w-4 h-4" /> Default Vault Logo Ready
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                    <ShieldCheck className="w-4 h-4" /> Protected Default Ready
                   </span>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <label className="flex items-center gap-1.5 text-xs font-bold">
                       <span>Tint</span>
                       <input
                         type="color"
                         value={vaultTint}
                         onChange={(e) => setVaultTint(e.target.value)}
-                        className="w-6 h-6 rounded cursor-pointer"
+                        className="w-7 h-7 rounded cursor-pointer"
                       />
                     </label>
-                    <label className="flex items-center gap-1.5 text-xs font-bold">
-                      <span>Scale {scalePercent}%</span>
+                    <label className="flex items-center gap-2 text-xs font-bold">
+                      <span className="whitespace-nowrap">Scale {scalePercent}%</span>
                       <input
                         type="range"
                         min={10}
@@ -291,146 +459,166 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
             </div>
           )}
 
-          {/* Placement & Opacity Controls */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <label className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-              <span className="text-[11px] font-bold text-slate-500 block">
-                Opacity ({Math.round(opacity * 100)}%)
-              </span>
-              <input
-                type="range"
-                min={0.04}
-                max={0.95}
-                step={0.02}
-                value={opacity}
-                onChange={(e) => setOpacity(parseFloat(e.target.value))}
-                className="mt-1.5 w-full"
-              />
-            </label>
+          {templateNotice && (
+            <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              {templateNotice}
+            </p>
+          )}
 
-            <label className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-              <span className="text-[11px] font-bold text-slate-500 block">
-                Angle ({rotationDeg}°)
-              </span>
-              <input
-                type="range"
-                min={-180}
-                max={180}
-                step={5}
-                value={rotationDeg}
-                onChange={(e) => setRotationDeg(parseInt(e.target.value, 10))}
-                className="mt-1.5 w-full"
-              />
-            </label>
+          {/* Step 2: Placement & Opacity Controls — Hidden until selected source is ready */}
+          {sourceReady && (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <label className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                  <span className="text-[11px] font-bold text-slate-500 block font-mono tabular-nums">
+                    Opacity ({Math.round(opacity * 100)}%)
+                  </span>
+                  <input
+                    type="range"
+                    min={0.04}
+                    max={0.95}
+                    step={0.02}
+                    value={opacity}
+                    onChange={(e) => setOpacity(parseFloat(e.target.value))}
+                    className="mt-1.5 w-full"
+                  />
+                </label>
 
-            <label className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-              <span className="text-[11px] font-bold text-slate-500 block">
-                X / Y ({posX}% / {posY}%)
-              </span>
-              <div className="mt-1 flex items-center gap-1">
-                <input
-                  type="number"
-                  min={5}
-                  max={95}
-                  value={posX}
-                  onChange={(e) => setPosX(parseInt(e.target.value, 10) || 50)}
-                  className="w-12 text-xs font-bold bg-white dark:bg-slate-900 px-1 py-0.5 rounded border border-slate-200 dark:border-slate-700"
-                />
-                <input
-                  type="number"
-                  min={5}
-                  max={95}
-                  value={posY}
-                  onChange={(e) => setPosY(parseInt(e.target.value, 10) || 50)}
-                  className="w-12 text-xs font-bold bg-white dark:bg-slate-900 px-1 py-0.5 rounded border border-slate-200 dark:border-slate-700"
-                />
+                <label className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                  <span className="text-[11px] font-bold text-slate-500 block font-mono tabular-nums">
+                    Angle ({rotationDeg}°)
+                  </span>
+                  <input
+                    type="range"
+                    min={-180}
+                    max={180}
+                    step={5}
+                    value={rotationDeg}
+                    onChange={(e) => setRotationDeg(parseInt(e.target.value, 10))}
+                    className="mt-1.5 w-full"
+                  />
+                </label>
+
+                <label className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                  <span className="text-[11px] font-bold text-slate-500 block font-mono tabular-nums">
+                    X / Y ({posX}% / {posY}%)
+                  </span>
+                  <div className="mt-1 flex items-center gap-1">
+                    <input
+                      type="number"
+                      min={5}
+                      max={95}
+                      value={posX}
+                      onChange={(e) => setPosX(parseInt(e.target.value, 10) || 50)}
+                      className="w-12 text-xs font-bold bg-white dark:bg-slate-900 px-1 py-0.5 rounded border border-slate-200 dark:border-slate-700"
+                    />
+                    <input
+                      type="number"
+                      min={5}
+                      max={95}
+                      value={posY}
+                      onChange={(e) => setPosY(parseInt(e.target.value, 10) || 50)}
+                      className="w-12 text-xs font-bold bg-white dark:bg-slate-900 px-1 py-0.5 rounded border border-slate-200 dark:border-slate-700"
+                    />
+                  </div>
+                </label>
+
+                <label className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                  <span className="text-[11px] font-bold text-slate-500 block">Pages</span>
+                  <input
+                    type="text"
+                    value={pageRange}
+                    onChange={(e) => setPageRange(e.target.value)}
+                    placeholder="all or 1-3"
+                    className="mt-1 w-full text-xs font-mono bg-transparent text-slate-900 dark:text-white focus:outline-none"
+                  />
+                </label>
               </div>
-            </label>
 
-            <label className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-              <span className="text-[11px] font-bold text-slate-500 block">Pages</span>
-              <input
-                type="text"
-                value={pageRange}
-                onChange={(e) => setPageRange(e.target.value)}
-                placeholder="all or 1-3"
-                className="mt-1 w-full text-xs font-mono bg-transparent text-slate-900 dark:text-white focus:outline-none"
-              />
-            </label>
-          </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { label: 'Diagonal', x: 50, y: 50, r: -35 },
+                    { label: 'Center', x: 50, y: 50, r: 0 },
+                    { label: 'Top-Right', x: 78, y: 16, r: 0 },
+                    { label: 'Bottom-Right', x: 78, y: 84, r: 0 },
+                  ].map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => applyPosPreset(p.x, p.y, p.r)}
+                      className="min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/50"
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1">
-              {[
-                { label: 'Diagonal', x: 50, y: 50, r: -35 },
-                { label: 'Center', x: 50, y: 50, r: 0 },
-                { label: 'Top-Right', x: 78, y: 16, r: 0 },
-                { label: 'Bottom-Right', x: 78, y: 84, r: 0 },
-              ].map((p) => (
                 <button
-                  key={p.label}
                   type="button"
-                  onClick={() => applyPosPreset(p.x, p.y, p.r)}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-50"
+                  disabled={!file || busy}
+                  onClick={handleRun}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40"
                 >
-                  {p.label}
+                  <Play className="w-3.5 h-3.5" />
+                  <span>{busy ? 'Applying…' : 'Apply Watermark'}</span>
                 </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              disabled={!file || busy}
-              onClick={handleRun}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40"
-            >
-              <Play className="w-3.5 h-3.5" />
-              <span>{busy ? 'Applying…' : 'Apply Watermark'}</span>
-            </button>
-          </div>
+              </div>
+            </>
+          )}
         </div>
 
-        {/* Live A4 Proportional Preview Box */}
-        <div className="flex flex-col items-center justify-center p-3 rounded-xl bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
-          <div className="relative w-36 h-52 bg-white text-slate-900 rounded shadow-md border border-slate-300 overflow-hidden select-none">
-            <div className="p-2.5 space-y-1.5 opacity-25 pointer-events-none">
-              <div className="h-1.5 bg-slate-400 rounded w-3/4" />
-              <div className="h-1 bg-slate-300 rounded w-full" />
-              <div className="h-1 bg-slate-300 rounded w-5/6" />
-              <div className="h-1 bg-slate-300 rounded w-full" />
-              <div className="h-1 bg-slate-300 rounded w-2/3" />
-            </div>
-            <div
-              style={{
-                position: 'absolute',
-                left: `${posX}%`,
-                top: `${posY}%`,
-                transform: `translate(-50%, -50%) rotate(${rotationDeg}deg)`,
-                opacity,
-                width: mode === 'text' ? 'auto' : `${scalePercent}%`,
-              }}
-              className="pointer-events-none flex items-center justify-center"
-            >
-              {mode === 'text' ? (
-                <span
-                  style={{
-                    color: textColor,
-                    fontSize: `${Math.max(8, Math.round(fontSize * 0.25))}px`,
-                  }}
-                  className="font-extrabold whitespace-nowrap tracking-wider"
-                >
-                  {text || 'WATERMARK'}
-                </span>
-              ) : mode === 'image' && imgPreviewUrl ? (
-                <img src={imgPreviewUrl} alt="WM" className="w-full h-auto object-contain" />
-              ) : mode === 'vault' && vaultSvgUrl ? (
-                <img src={vaultSvgUrl} alt="Vault WM" className="w-full h-auto object-contain" />
-              ) : (
-                <span className="text-[9px] font-bold text-slate-400">Preview</span>
-              )}
+        {/* Live A4 Proportional Preview Box (Visible when source is ready) */}
+        {sourceReady && (
+          <div className="flex flex-col items-center justify-center p-3 rounded-xl bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+            <div className="relative w-36 h-52 bg-white text-slate-900 rounded shadow-md border border-slate-300 overflow-hidden select-none">
+              <div className="p-2.5 space-y-1.5 opacity-25 pointer-events-none">
+                <div className="h-1.5 bg-slate-400 rounded w-3/4" />
+                <div className="h-1 bg-slate-300 rounded w-full" />
+                <div className="h-1 bg-slate-300 rounded w-5/6" />
+                <div className="h-1 bg-slate-300 rounded w-full" />
+                <div className="h-1 bg-slate-300 rounded w-2/3" />
+              </div>
+              <div
+                style={{
+                  position: 'absolute',
+                  left: `${posX}%`,
+                  top: `${posY}%`,
+                  transform: `translate(-50%, -50%) rotate(${rotationDeg}deg)`,
+                  opacity,
+                  width: mode === 'text' ? 'auto' : `${scalePercent}%`,
+                }}
+                className="pointer-events-none flex items-center justify-center"
+              >
+                {mode === 'text' ? (
+                  <span
+                    style={{
+                      color: textColor,
+                      fontSize: `${Math.max(8, Math.round(fontSize * 0.25))}px`,
+                    }}
+                    className="font-extrabold whitespace-nowrap tracking-wider"
+                  >
+                    {text || 'WATERMARK'}
+                  </span>
+                ) : mode === 'image' && imgPreviewUrl ? (
+                  <img src={imgPreviewUrl} alt="WM" className="w-full h-auto object-contain" />
+                ) : mode === 'saved' && savedTemplate?.dataUrl ? (
+                  <img
+                    src={savedTemplate.dataUrl}
+                    alt="Saved Template WM"
+                    className="w-full h-auto object-contain"
+                  />
+                ) : mode === 'vault' && tintedVaultPreview ? (
+                  <img
+                    src={tintedVaultPreview}
+                    alt="Vault WM"
+                    className="w-full h-auto object-contain"
+                  />
+                ) : null}
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
 
       {error && <p className="text-xs font-bold text-rose-500">{error}</p>}
@@ -441,222 +629,21 @@ export const AddWatermarkToolView: React.FC<SubToolProps> = ({ sessionFiles, onS
         onSaveToRam={onSaveToRam}
         onClearOutputs={() => setOutputs([])}
       />
-    </div>
-  );
-};
 
-// ============================================================================
-// 8. REMOVE WATERMARK & REDACTION MASK VIEW
-// ============================================================================
-export const RemoveWatermarkToolView: React.FC<SubToolProps> = ({
-  sessionFiles,
-  onSaveToRam,
-}) => {
-  const [file, setFile] = useState<ActivePdfFile | null>(null);
-  const [stripAnnots, setStripAnnots] = useState(true);
-  const [keyword, setKeyword] = useState('');
-  const [maskImages, setMaskImages] = useState(false);
-  const [thresholdPx, setThresholdPx] = useState(220);
-
-  const [enableBox, setEnableBox] = useState(false);
-  const [boxX, setBoxX] = useState(20);
-  const [boxY, setBoxY] = useState(40);
-  const [boxW, setBoxW] = useState(60);
-  const [boxH, setBoxH] = useState(18);
-  const [maskColor, setMaskColor] = useState('#ffffff');
-  const [pageRange, setPageRange] = useState('all');
-
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [report, setReport] = useState('');
-  const [outputs, setOutputs] = useState<PdfOutputArtifact[]>([]);
-
-  const handleRun = async () => {
-    if (!file) return;
-    setBusy(true);
-    setError('');
-    try {
-      const res = await runPdfRemoveWatermark(file.bytes, {
-        stripAnnotations: stripAnnots,
-        keywordText: keyword,
-        maskLargeImages: maskImages,
-        imageThresholdPx: thresholdPx,
-        enableBoxMask: enableBox,
-        boxXPercent: boxX,
-        boxYPercent: boxY,
-        boxWPercent: boxW,
-        boxHPercent: boxH,
-        maskColorHex: maskColor,
-        pageRange,
-        baseName: file.name,
-      });
-      setOutputs([res.artifact]);
-      setReport(res.report);
-    } catch (e: any) {
-      setError(e?.message || 'Watermark cleaning failed');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="space-y-4">
-      <PdfSingleFilePicker
-        activeFile={file}
-        onSelectFile={(f) => {
-          setFile(f);
-          setOutputs([]);
-          setReport('');
+      <WatermarkPasswordModal
+        open={vaultModalOpen}
+        onClose={() => setVaultModalOpen(false)}
+        onUnlocked={(svgUrl) => {
+          setVaultSvgUrl(svgUrl);
+          setMode('vault');
+          setVaultModalOpen(false);
         }}
-        sessionFiles={sessionFiles}
-      />
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2 space-y-2.5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer">
-              <input
-                type="checkbox"
-                checked={stripAnnots}
-                onChange={(e) => setStripAnnots(e.target.checked)}
-                className="rounded text-indigo-600"
-              />
-              <span>1. Strip Annotation Layer (/Annots)</span>
-            </label>
-
-            <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer">
-              <input
-                type="checkbox"
-                checked={maskImages}
-                onChange={(e) => setMaskImages(e.target.checked)}
-                className="rounded text-indigo-600"
-              />
-              <span>3. Mask Large XObject Images (&gt;{thresholdPx}px)</span>
-            </label>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <label className="sm:col-span-2 block p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-              <span className="text-[11px] font-bold text-slate-500 block">
-                2. Keyword Text Overdraw (Optional)
-              </span>
-              <input
-                type="text"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                placeholder="e.g. CONFIDENTIAL or DRAFT"
-                className="mt-1 w-full text-xs font-bold bg-transparent text-slate-900 dark:text-white focus:outline-none"
-              />
-            </label>
-
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-              <label className="flex-1">
-                <span className="text-[11px] font-bold text-slate-500 block">Pages</span>
-                <input
-                  type="text"
-                  value={pageRange}
-                  onChange={(e) => setPageRange(e.target.value)}
-                  className="mt-1 w-full text-xs font-mono bg-transparent"
-                />
-              </label>
-              <input
-                type="color"
-                value={maskColor}
-                onChange={(e) => setMaskColor(e.target.value)}
-                className="w-7 h-7 rounded cursor-pointer"
-                title="Mask Fill Color"
-              />
-            </div>
-          </div>
-
-          {/* Precision Box Redaction */}
-          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={enableBox}
-                  onChange={(e) => setEnableBox(e.target.checked)}
-                  className="rounded text-rose-600"
-                />
-                <span>4. Precision Coordinate Redaction Box (X%, Y%, W%, H%)</span>
-              </label>
-              <button
-                type="button"
-                disabled={!file || busy}
-                onClick={handleRun}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white disabled:opacity-40"
-              >
-                {busy ? 'Cleaning…' : 'Clean Watermark'}
-              </button>
-            </div>
-
-            {enableBox && (
-              <div className="grid grid-cols-4 gap-2 pt-1">
-                {[
-                  { label: 'X %', val: boxX, set: setBoxX },
-                  { label: 'Y %', val: boxY, set: setBoxY },
-                  { label: 'Width %', val: boxW, set: setBoxW },
-                  { label: 'Height %', val: boxH, set: setBoxH },
-                ].map((ctrl) => (
-                  <label key={ctrl.label} className="block">
-                    <span className="text-[10px] font-bold text-slate-500">
-                      {ctrl.label}: {ctrl.val}%
-                    </span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={ctrl.val}
-                      onChange={(e) => ctrl.set(parseInt(e.target.value, 10))}
-                      className="w-full"
-                    />
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Live Redaction Zone Preview */}
-        <div className="flex flex-col items-center justify-center p-3 rounded-xl bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
-          <div className="relative w-36 h-52 bg-white rounded shadow-md border border-slate-300 overflow-hidden">
-            <div className="p-2.5 space-y-1.5 opacity-30">
-              <div className="h-1.5 bg-slate-400 rounded w-2/3" />
-              <div className="h-1 bg-slate-300 rounded w-full" />
-              <div className="h-1 bg-slate-300 rounded w-full" />
-            </div>
-            {enableBox && (
-              <div
-                style={{
-                  position: 'absolute',
-                  left: `${boxX}%`,
-                  top: `${boxY}%`,
-                  width: `${boxW}%`,
-                  height: `${boxH}%`,
-                  backgroundColor: maskColor,
-                }}
-                className="border-2 border-dashed border-rose-500 flex items-center justify-center"
-              >
-                <span className="text-[8px] font-extrabold text-rose-600 uppercase">MASK</span>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {report && <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{report}</p>}
-      {error && <p className="text-xs font-bold text-rose-500">{error}</p>}
-
-      <PdfOutputList
-        artifacts={outputs}
-        sourceToolLabel="Cleaned"
-        onSaveToRam={onSaveToRam}
-        onClearOutputs={() => setOutputs([])}
       />
     </div>
   );
 };
+
+
 
 // ============================================================================
 // 9. VERIFIED STAMP VIEW

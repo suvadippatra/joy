@@ -8,6 +8,14 @@ import {
   subscribeRecycleBin,
   RecycledQuestionItem,
 } from '../utils/questionRecycleBin';
+import { WatermarkPasswordModal } from '../components/pdfTools/WatermarkPasswordModal';
+import {
+  saveWatermarkTemplate,
+  loadWatermarkTemplate,
+  hasWatermarkTemplate,
+  deleteWatermarkTemplate,
+  dataUrlToBytes,
+} from '../utils/watermarkTemplateCache';
 
 const QP_STYLES = `
 .qp-maker-root {
@@ -251,20 +259,36 @@ const QP_STYLES = `
   background: var(--surface); border-bottom: 1px solid var(--border);
   overflow: hidden; max-height: 0; transition: max-height 0.25s ease; flex-shrink: 0;
 }
-.qp-maker-root #settings-panel.open { max-height: 290px; overflow-y: auto; }
+.qp-maker-root #settings-panel.open { max-height: 460px; overflow-y: auto; }
 .qp-maker-root .sp-inner { padding: 12px 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px 16px; align-items: end; }
 .qp-maker-root .sp-group { display: flex; flex-direction: column; gap: 4px; }
+.qp-maker-root #wm-source-group { grid-column: 1 / -1; }
+@media (min-width: 760px) {
+  .qp-maker-root #wm-source-group { grid-column: span 2; }
+}
 .qp-maker-root .sp-label { font-size: 0.67rem; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; display: flex; justify-content: space-between; }
 .qp-maker-root .sp-label span { color: var(--accent); font-family: 'JetBrains Mono', monospace; }
 .qp-maker-root input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; padding: 0; border: none; background: transparent; }
-.qp-maker-root .seg { display: flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+.qp-maker-root .seg { display: flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; flex-wrap: wrap; }
 .qp-maker-root .seg-btn {
-  flex: 1; padding: 4px 5px; font-size: 0.7rem; font-weight: 600; text-align: center;
+  flex: 1 1 auto; padding: 5px 6px; font-size: 0.7rem; font-weight: 600; text-align: center;
   cursor: pointer; background: var(--bg); color: var(--text2); border: none;
   border-right: 1px solid var(--border); font-family: inherit; transition: all 0.12s; white-space: nowrap;
 }
 .qp-maker-root .seg-btn:last-child { border-right: none; }
 .qp-maker-root .seg-btn.active { background: var(--accent); color: #fff; }
+.qp-maker-root #wm-actions-row {
+  display: none; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px;
+}
+.qp-maker-root .wm-action-btn {
+  padding: 4px 9px; border-radius: 5px; font-size: 0.7rem; font-weight: 600;
+  cursor: pointer; border: 1px solid var(--border2); background: var(--surface2);
+  color: var(--text); font-family: inherit; transition: all 0.13s; white-space: nowrap;
+}
+.qp-maker-root .wm-action-btn:hover { border-color: var(--accent); color: var(--accent); }
+.qp-maker-root .wm-action-btn.save { background: rgba(45,212,160,0.12); border-color: rgba(45,212,160,0.4); color: var(--green); }
+.qp-maker-root .wm-action-btn.danger { background: rgba(247,95,95,0.1); border-color: rgba(247,95,95,0.35); color: var(--red); }
+.qp-maker-root .wm-status-note { font-size: 0.69rem; color: var(--text2); }
 
 /* PREVIEW AREA */
 .qp-maker-root #right-col { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 260px; }
@@ -629,8 +653,10 @@ export default function QPMaker() {
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
   const restoreQuestionRef = useRef<((item: RecycledQuestionItem<any>) => void) | null>(null);
+  const unlockDefaultWmRef = useRef<((svgDataUrl: string) => void) | null>(null);
   const [mobileView, setMobileView] = useState<'edit' | 'preview'>('edit');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [wmModalOpen, setWmModalOpen] = useState(false);
   const [isRecycleBinOpen, setIsRecycleBinOpen] = useState(false);
   const [recycleBinCount, setRecycleBinCount] = useState<number>(
     () => getRecycleBinItems('qp-maker').length
@@ -700,6 +726,9 @@ export default function QPMaker() {
         wmSize: 55,
         wmSrc: 'none',
         wmCustomData: '',
+        wmCustomName: '',
+        wmSavedData: '',
+        wmSavedName: '',
         wmDefaultData: '',
         wmUnlocked: false,
         ansSpace: false,
@@ -1554,6 +1583,8 @@ export default function QPMaker() {
           ? cfg.wmDefaultData
           : cfg.wmSrc === 'custom' && cfg.wmCustomData
           ? cfg.wmCustomData
+          : cfg.wmSrc === 'saved' && cfg.wmSavedData
+          ? cfg.wmSavedData
           : '';
       const wmHTML = wmActiveSrc
         ? `<div class="cell-wm" style="--wm-size:${cfg.wmSize}%;--wm-opacity:${cfg.wmOpacity}"><img src="${wmActiveSrc}" alt=""></div>`
@@ -2408,7 +2439,7 @@ export default function QPMaker() {
       };
     }
 
-    // Watermark controls
+    // Watermark controls (Source-First workflow)
     if ($('r-wmo')) {
       $('r-wmo').oninput = (e: any) => {
         S.cfg.wmOpacity = +e.target.value / 100;
@@ -2424,65 +2455,202 @@ export default function QPMaker() {
       };
     }
 
+    let hasCachedWmTemplate = false;
+
     function setSegActive(v: string) {
       $('seg-wm')
         ?.querySelectorAll('.seg-btn')
         .forEach((x: HTMLElement) => x.classList.toggle('active', x.dataset.v === v));
     }
-    $('seg-wm')?.addEventListener('click', (e: Event) => {
+
+    function updateSavedTabBadge(exists: boolean) {
+      hasCachedWmTemplate = exists;
+      const savedBtn = $('seg-wm')?.querySelector('.seg-btn[data-v="saved"]') as HTMLElement | null;
+      if (savedBtn) {
+        savedBtn.textContent = exists ? '★ Saved Template' : 'Saved Template';
+      }
+    }
+
+    function isWmSourceReady(): boolean {
+      if (S.cfg.wmSrc === 'custom') return Boolean(S.cfg.wmCustomData);
+      if (S.cfg.wmSrc === 'saved') return Boolean(S.cfg.wmSavedData);
+      if (S.cfg.wmSrc === 'default') return Boolean(S.cfg.wmUnlocked && S.cfg.wmDefaultData);
+      return false;
+    }
+
+    function syncWatermarkUi() {
+      setSegActive(S.cfg.wmSrc);
+      const ctrlWrap = $('wm-controls-wrap');
+      if (ctrlWrap) {
+        ctrlWrap.style.display = isWmSourceReady() ? 'contents' : 'none';
+      }
+      const actionsRow = $('wm-actions-row');
+      if (!actionsRow) return;
+      actionsRow.innerHTML = '';
+
+      if (S.cfg.wmSrc === 'custom') {
+        actionsRow.style.display = 'flex';
+        if (S.cfg.wmCustomData) {
+          const note = document.createElement('span');
+          note.className = 'wm-status-note';
+          note.textContent = S.cfg.wmCustomName || 'Custom image ready';
+          actionsRow.appendChild(note);
+
+          const btnReplace = document.createElement('button');
+          btnReplace.type = 'button';
+          btnReplace.className = 'wm-action-btn';
+          btnReplace.textContent = 'Replace';
+          btnReplace.onclick = () => $('wm-file')?.click();
+          actionsRow.appendChild(btnReplace);
+
+          const btnSave = document.createElement('button');
+          btnSave.type = 'button';
+          btnSave.className = 'wm-action-btn save';
+          btnSave.textContent = 'Save Template (Offline)';
+          btnSave.onclick = async () => {
+            try {
+              const { bytes, mime } = dataUrlToBytes(S.cfg.wmCustomData);
+              await saveWatermarkTemplate(bytes, mime, S.cfg.wmCustomName || 'custom-watermark');
+              updateSavedTabBadge(true);
+              toast('Saved watermark template for offline reuse!');
+            } catch (err: any) {
+              toast(err?.message || 'Failed to save watermark template', 'err');
+            }
+          };
+          actionsRow.appendChild(btnSave);
+
+          const btnRemove = document.createElement('button');
+          btnRemove.type = 'button';
+          btnRemove.className = 'wm-action-btn danger';
+          btnRemove.textContent = 'Remove';
+          btnRemove.onclick = () => {
+            S.cfg.wmCustomData = '';
+            S.cfg.wmCustomName = '';
+            S.cfg.wmSrc = 'none';
+            syncWatermarkUi();
+            renderPreview();
+            toast('Custom watermark removed');
+          };
+          actionsRow.appendChild(btnRemove);
+        } else {
+          const btnUpload = document.createElement('button');
+          btnUpload.type = 'button';
+          btnUpload.className = 'wm-action-btn';
+          btnUpload.textContent = 'Choose Image File…';
+          btnUpload.onclick = () => $('wm-file')?.click();
+          actionsRow.appendChild(btnUpload);
+        }
+        return;
+      }
+
+      if (S.cfg.wmSrc === 'saved') {
+        actionsRow.style.display = 'flex';
+        if (S.cfg.wmSavedData) {
+          const note = document.createElement('span');
+          note.className = 'wm-status-note';
+          note.textContent = `Offline template: ${S.cfg.wmSavedName || 'Saved Template'}`;
+          actionsRow.appendChild(note);
+
+          const btnDel = document.createElement('button');
+          btnDel.type = 'button';
+          btnDel.className = 'wm-action-btn danger';
+          btnDel.textContent = 'Delete Saved Template';
+          btnDel.onclick = async () => {
+            await deleteWatermarkTemplate();
+            S.cfg.wmSavedData = '';
+            S.cfg.wmSavedName = '';
+            S.cfg.wmSrc = 'none';
+            updateSavedTabBadge(false);
+            syncWatermarkUi();
+            renderPreview();
+            toast('Saved watermark template deleted');
+          };
+          actionsRow.appendChild(btnDel);
+        } else {
+          const note = document.createElement('span');
+          note.className = 'wm-status-note';
+          note.textContent = hasCachedWmTemplate
+            ? 'Loading saved template…'
+            : 'No saved template found. Upload a Custom Image and click Save Template.';
+          actionsRow.appendChild(note);
+        }
+        return;
+      }
+
+      if (S.cfg.wmSrc === 'default' && S.cfg.wmUnlocked && S.cfg.wmDefaultData) {
+        actionsRow.style.display = 'flex';
+        const note = document.createElement('span');
+        note.className = 'wm-status-note';
+        note.textContent = 'Protected Default logo active';
+        actionsRow.appendChild(note);
+        return;
+      }
+
+      actionsRow.style.display = 'none';
+    }
+
+    hasWatermarkTemplate().then((exists) => {
+      updateSavedTabBadge(exists);
+    });
+    syncWatermarkUi();
+
+    unlockDefaultWmRef.current = (unlockedDataUrl: string) => {
+      S.cfg.wmUnlocked = true;
+      S.cfg.wmDefaultData = unlockedDataUrl;
+      S.cfg.wmSrc = 'default';
+      syncWatermarkUi();
+      renderPreview();
+      toast('Protected Default watermark unlocked!');
+    };
+
+    $('seg-wm')?.addEventListener('click', async (e: Event) => {
       const b = (e.target as HTMLElement).closest('.seg-btn') as HTMLElement | null;
       if (!b) return;
       const v = b.dataset.v || 'none';
       if (v === 'custom') {
-        if ($('wm-code-wrap')) $('wm-code-wrap').style.display = 'none';
-        $('wm-file')?.click();
+        S.cfg.wmSrc = 'custom';
+        syncWatermarkUi();
+        renderPreview();
+        if (!S.cfg.wmCustomData) {
+          $('wm-file')?.click();
+        }
+        return;
+      }
+      if (v === 'saved') {
+        S.cfg.wmSrc = 'saved';
+        syncWatermarkUi();
+        const tpl = await loadWatermarkTemplate();
+        if (tpl) {
+          S.cfg.wmSavedData = tpl.dataUrl;
+          S.cfg.wmSavedName = tpl.name;
+          updateSavedTabBadge(true);
+          syncWatermarkUi();
+          renderPreview();
+          toast('Saved watermark template loaded!');
+        } else {
+          S.cfg.wmSavedData = '';
+          S.cfg.wmSavedName = '';
+          updateSavedTabBadge(false);
+          syncWatermarkUi();
+          renderPreview();
+        }
         return;
       }
       if (v === 'default') {
-        setSegActive('default');
         if (S.cfg.wmUnlocked && S.cfg.wmDefaultData) {
           S.cfg.wmSrc = 'default';
-          if ($('wm-code-wrap')) $('wm-code-wrap').style.display = 'none';
+          syncWatermarkUi();
           renderPreview();
         } else {
-          if ($('wm-code-wrap')) $('wm-code-wrap').style.display = 'flex';
-          setTimeout(() => $('wm-code-inp')?.focus(), 50);
+          setWmModalOpen(true);
         }
         return;
       }
-      if ($('wm-code-wrap')) $('wm-code-wrap').style.display = 'none';
-      setSegActive('none');
       S.cfg.wmSrc = 'none';
+      syncWatermarkUi();
       renderPreview();
     });
 
-    async function tryUnlockDefaultWm() {
-      const entered = ($('wm-code-inp')?.value || '').trim();
-      const { unlockDefaultWatermark } = await import('../utils/watermarkVault');
-      const unlockedDataUrl = await unlockDefaultWatermark(entered);
-      if (unlockedDataUrl) {
-        S.cfg.wmUnlocked = true;
-        S.cfg.wmDefaultData = unlockedDataUrl;
-        S.cfg.wmSrc = 'default';
-        if ($('wm-code-wrap')) $('wm-code-wrap').style.display = 'none';
-        if ($('wm-code-inp')) $('wm-code-inp').value = '';
-        setSegActive('default');
-        renderPreview();
-        toast('Watermark enabled!');
-      } else {
-        toast('Wrong code!', 'err');
-        if ($('wm-code-inp')) {
-          $('wm-code-inp').value = '';
-          $('wm-code-inp').focus();
-        }
-      }
-    }
-    if ($('wm-code-ok')) $('wm-code-ok').onclick = tryUnlockDefaultWm;
-    if ($('wm-code-inp')) {
-      $('wm-code-inp').onkeydown = (e: KeyboardEvent) => {
-        if (e.key === 'Enter') tryUnlockDefaultWm();
-      };
-    }
     if ($('wm-file')) {
       $('wm-file').onchange = (e: any) => {
         const f = e.target.files?.[0];
@@ -2490,8 +2658,9 @@ export default function QPMaker() {
         const r = new FileReader();
         r.onload = (ev) => {
           S.cfg.wmCustomData = ev.target?.result as string;
+          S.cfg.wmCustomName = f.name || 'Custom Image';
           S.cfg.wmSrc = 'custom';
-          setSegActive('custom');
+          syncWatermarkUi();
           renderPreview();
           toast('Custom watermark loaded!');
         };
@@ -3190,43 +3359,38 @@ export default function QPMaker() {
                   </button>
                 </div>
               </div>
-              <div className="sp-group">
-                <div className="sp-label">
-                  Watermark Opacity <span id="v-wmo">8%</span>
-                </div>
-                <input type="range" id="r-wmo" min="0" max="35" step="1" defaultValue="8" />
-              </div>
-              <div className="sp-group">
-                <div className="sp-label">
-                  Watermark Size <span id="v-wms">55%</span>
-                </div>
-                <input type="range" id="r-wms" min="20" max="90" step="5" defaultValue="55" />
-              </div>
-              <div className="sp-group">
-                <div className="sp-label">Watermark</div>
+              <div className="sp-group" id="wm-source-group">
+                <div className="sp-label">Watermark Source</div>
                 <div className="seg" id="seg-wm">
                   <button className="seg-btn active" data-v="none">
                     None
                   </button>
-                  <button className="seg-btn" data-v="default">
-                    🔒 Default
-                  </button>
                   <button className="seg-btn" data-v="custom">
-                    📂 Custom
+                    Custom Image
+                  </button>
+                  <button className="seg-btn" data-v="saved">
+                    Saved Template
+                  </button>
+                  <button className="seg-btn" data-v="default">
+                    Protected Default
                   </button>
                 </div>
-                <div id="wm-code-wrap" style={{ display: 'none', marginTop: '5px', gap: '4px', alignItems: 'center' }}>
-                  <input
-                    type="password"
-                    id="wm-code-inp"
-                    placeholder="Enter secret code…"
-                    style={{ fontSize: '0.73rem', padding: '3px 7px', flex: 1 }}
-                  />
-                  <button className="sbtn accent" id="wm-code-ok" style={{ padding: '3px 9px' }}>
-                    Unlock
-                  </button>
-                </div>
+                <div id="wm-actions-row" />
                 <input type="file" id="wm-file" accept=".svg,.png,.jpg,.jpeg,.webp" style={{ display: 'none' }} />
+              </div>
+              <div id="wm-controls-wrap" style={{ display: 'none' }}>
+                <div className="sp-group">
+                  <div className="sp-label">
+                    Watermark Opacity <span id="v-wmo">8%</span>
+                  </div>
+                  <input type="range" id="r-wmo" min="0" max="35" step="1" defaultValue="8" />
+                </div>
+                <div className="sp-group">
+                  <div className="sp-label">
+                    Watermark Size <span id="v-wms">55%</span>
+                  </div>
+                  <input type="range" id="r-wms" min="20" max="90" step="5" defaultValue="55" />
+                </div>
               </div>
               <div className="sp-group">
                 <div className="sp-label">Paper Language</div>
@@ -3428,6 +3592,16 @@ $\\sqrt{২৫} = ৫$          →  √২৫ = ৫
         source="qp-maker"
         studioLabel="প্রশ্নপত্র Maker (QP Studio)"
         onRestoreItem={(item) => restoreQuestionRef.current?.(item)}
+      />
+
+      {/* Protected Default Watermark Unlock Modal */}
+      <WatermarkPasswordModal
+        open={wmModalOpen}
+        onClose={() => setWmModalOpen(false)}
+        onUnlocked={(svgDataUrl) => {
+          setWmModalOpen(false);
+          unlockDefaultWmRef.current?.(svgDataUrl);
+        }}
       />
     </div>
   );
